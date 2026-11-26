@@ -1,0 +1,5 @@
+prefix_rule(pattern=["git", "ls-remote"], decision="allow")
+prefix_rule(pattern=["git", "remote"], decision="allow")
+prefix_rule(pattern=["git", "config", "--global", "--add", "safe.directory"], decision="allow")
+prefix_rule(pattern=["git", "fetch"], decision="allow")
+prefix_rule(pattern=["git", "checkout"], decision="allow")

@@ -1,0 +1,25 @@
+# Bài Học Kinh Nghiệm Chung (Global Memory)
+
+> **Phạm vi:** Global — bài học đa dự án áp dụng trên mọi máy tính.
+> **Cập nhật gần nhất:** 2026-11-26
+
+---
+
+## 1. Hoàn thiện tổng quát — không vá theo một dự án (chốt 2026-10-11)
+
+- Một model test chạy được không phải bằng chứng chạy được trên mọi dự án.
+- Mỗi lỗi phải phân tích nguyên nhân gốc, rà các nhánh dùng chung, viết kiểm thử hồi quy cho các biến thể lân cận (hướng/thứ tự pick, transform, đơn vị, hình học cong/xiên/dốc, thiếu/trùng nguồn) và công bố rõ giới hạn chưa hỗ trợ.
+- Không nới dung sai, bỏ đỉnh/mặt, tăng cap vô hạn hay fallback âm thầm để ép kết quả ra.
+
+## 2. Môi trường Windows & Đồng bộ công cụ AI
+
+- **Không cần Developer Mode / Admin để chia sẻ file trên Windows:**
+  - **NTFS Directory Junction** (`New-Item -ItemType Junction`) hoạt động không cần Admin và chạy xuyên ổ đĩa (`C:` ↔ `D:`).
+  - **NTFS HardLink** (`New-Item -ItemType HardLink`) hoạt động không cần Admin trên cùng ổ đĩa (`C:` ↔ `C:`), giúp `rules/global.md` chia sẻ cùng 1 inode cho `~/.gemini/GEMINI.md`, `~/.codex/AGENTS.md` và `~/.claude/CLAUDE.md` mà không cần wrapper hay copy lặp.
+- **Ngưỡng rule của Antigravity:** Mỗi file rule bị cắt tại **24 KB (24,000 bytes)** và tổng always-on budget là **20,000 tokens**. Vì vậy không nhồi lịch sử quyết định vào 1 file rule khổng lồ (như `AGENT.MD` 128 KB trước đây); luôn tách lịch sử sang `memory/` có `INDEX.md`.
+- **Tên file tự động khám phá:** Antigravity và Codex tự phát hiện `AGENTS.md` (số nhiều) và `GEMINI.md`, **không** tự nạp `AGENT.MD` (số ít).
+
+## 3. Build & Kiểm khóa DLL Revit trên Windows (bài học 2026-10-24)
+
+- Mở file DLL với `FileAccess.Read` + `FileShare.None` vẫn có thể thành công dù Revit đang map image và chặn ghi đè. Phải kiểm bằng handle `FileAccess.ReadWrite` + `FileShare.None` (không ghi dữ liệu) kết hợp xác nhận tiến trình.
+- Đọc `<Assembly>` trong manifest `.addin` trước khi build; tránh truyền `-p:Platform=x64` khi manifest đang trỏ vào `bin\Debug\...` khiến DLL mới rơi nhầm sang `bin\x64\Debug\...`.
