@@ -33,14 +33,16 @@ exit $?
 }
 
 # 2. Link Antigravity + Codex + Claude Code
+$global:LASTEXITCODE = 0
 & (Join-Path $PSScriptRoot 'sync.ps1') -Mode link -WhatIf:$WhatIf
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 # 3. Verify health
 if (-not $WhatIf) {
     Write-Host ""
+    $global:LASTEXITCODE = 0
     & (Join-Path $PSScriptRoot 'sync.ps1') -Mode doctor
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
 Write-Host "`n=== HOAN TAT SETUP HIEUVQ-SKILL ===" -ForegroundColor Green

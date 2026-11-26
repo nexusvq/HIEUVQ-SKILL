@@ -430,3 +430,4 @@ switch ($Mode) {
         }
     }
 }
+exit 0
