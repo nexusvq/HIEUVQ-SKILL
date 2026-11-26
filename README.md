@@ -4,7 +4,74 @@ Private repository lưu trữ và đồng bộ **1 nguồn duy nhất** toàn b�
 
 ---
 
-## 1. Bản đồ phân loại phạm vi (Scope) & mức độ dùng chung
+## 1. Sơ đồ cây thư mục (Dễ hình dung & quản lý)
+
+```text
+HIEUVQ-SKILL/  (Local: C:\Users\ADMIN\.hieuvq-skill)
+├── README.md                              # Tài liệu tổng quan & hướng dẫn setup máy mới
+├── .gitignore                             # Chặn secrets, *.sqlite, rules/local/*, memory/local/*
+├── .gitattributes                         # Chuẩn hóa xuống dòng LF/CRLF giữa các máy
+│
+├── rules/                                 # === 1. RULES (Thuần .md, mỗi file < 24 KB) ===
+│   ├── global.md                          # [Global | Chung 3 AI] Vai trò, tiếng Việt, quy trình, bản đồ nạp
+│   ├── shared/                            # [Shared | Chung 3 AI] Tự nạp theo chủ đề (Junction -> Anti & Claude)
+│   │   ├── revit-api.md                   #   Quy tắc bất biến Revit 2025 / .NET 8 / Modeless / UnitUtils
+│   │   ├── nexus-ui.md                    #   Chuẩn nhận diện NEXUS TOOL & Canvas KCPD (mốc 3653d20)
+│   │   └── dynamo-geometry.md             #   Hệ chiếu q, mirror cục bộ, cấm DirectShape, tham số động
+│   ├── projects/                          # [Project | Riêng dự án] Chỉ đọc khi mở đúng dự án
+│   │   ├── hieuvq-tools.md                #   Kiến trúc solution, source chính, ràng buộc HIEUVQ.Tools
+│   │   └── dynamo.md                      #   Quy ước riêng workspace D:\HIEUVQ\dynamo
+│   ├── tools/                             # [Tool | Đặc thù từng AI] Chỉ chứa phần không dùng chung được
+│   │   ├── antigravity/README.md          #   Ghi chú cấu hình riêng Antigravity
+│   │   ├── codex/default.rules            #   Prefix allowlist riêng Codex (HardLink -> ~/.codex/rules/)
+│   │   └── claude/README.md               #   Ghi chú cấu hình riêng Claude Code
+│   └── local/                             # [Local | KHÔNG PUSH GIT] Override riêng cho từng máy tính
+│       └── README.md
+│
+├── skills/                                # === 2. SKILLS (Chuẩn mở SKILL.md | Chung 3 AI) ===
+│   ├── memory-manager/SKILL.md            #   Phân loại Rule/Skill/Memory & đồng bộ lên HIEUVQ-SKILL
+│   ├── revit-addin-delivery/SKILL.md      #   Build x64, kiểm manifest/lock DLL, CHANGELOG, bàn giao
+│   ├── revit-flow-auto-test/SKILL.md      #   Quy ước "review Revit" & "test tự động" qua MCP 765T Flow
+│   ├── nexus-ui-canvas-migration/SKILL.md #   Quy trình 6 bước chuyển UI Canvas + checklist 12 mục
+│   └── git-commit-review/SKILL.md         #   Review commit/PR/collaborator an toàn
+│
+├── memory/                                # === 3. MEMORY (Thuần .md | Chung 3 AI) ===
+│   ├── INDEX.md                           #   Mục lục siêu gọn (~2 KB) — mở file này trước khi tra cứu
+│   ├── global/                            # [Global | Mọi dự án]
+│   │   ├── profile.md                     #   Hồ sơ làm việc, tech stack, MCP tools (765T-Forge/Flow)
+│   │   ├── preferences.md                 #   Gu giao tiếp, sơ đồ minh họa, phong cách báo cáo
+│   │   └── lessons.md                     #   Bài học đa dự án (Windows link, khóa DLL, ngưỡng 24 KB)
+│   ├── projects/                          # [Project | Riêng từng dự án]
+│   │   ├── hieuvq-tools/
+│   │   │   ├── decisions-kcpt.md          #   Quyết định đã chốt: BMC, LTN, KCG, Lớp phủ, BTKCG, Cut/Join
+│   │   │   ├── decisions-kcpd.md          #   Quyết định đã chốt: Adaptive 0–1, Cọc, Join/Cut/Pin, Tiền tố mã
+│   │   │   ├── decisions-bmc-legacy.md    #   Hợp đồng riêng HIEUVQ.BmcLopPhu (fixed-profile, khe xiên...)
+│   │   │   ├── decisions-ui-brand.md      #   Mốc chốt nhận diện NEXUS TOOL, Ribbon PNG, Canvas KCPD/KCPT
+│   │   │   └── geometry-lessons.md        #   Bẫy hình học, DPI 125% clip & Revit API từng gặp
+│   │   └── dynamo/
+│   │       └── notes.md                   #   Danh mục graph & lưu ý bảo vệ workspace D:\HIEUVQ\dynamo
+│   └── local/                             # [Local | KHÔNG PUSH GIT] Đường dẫn/ghi chú tạm riêng máy này
+│       └── README.md
+│
+└── scripts/                               # === 4. TỰ ĐỘNG SETUP & ĐỒNG BỘ 1 LỆNH ===
+    ├── setup.ps1                          #   Cài nhanh toàn bộ trên máy mới (Anti + Codex + Claude + hook)
+    ├── sync.ps1                           #   Vận hành hằng ngày: pull | push | status | link | doctor
+    └── validate.ps1                       #   Kiểm tra size rule <= 24 KB, YAML SKILL.md, link INDEX, secret
+```
+
+### Luồng đồng bộ 1 nguồn duy nhất (Single Source of Truth)
+
+```mermaid
+flowchart LR
+    GH["GitHub Private Repo\nnexusvq/HIEUVQ-SKILL"] <-->|"git pull / push"| LOCAL["~/.hieuvq-skill\n(1 kho duy nhất)"]
+    LOCAL -->|"HardLink global.md\nJunction rules/shared\nskills.json"| ANTI["Antigravity\n(~/.gemini)"]
+    LOCAL -->|"HardLink AGENTS.md + default.rules\nJunction từng skill"| CODEX["Codex\n(~/.codex)"]
+    LOCAL -->|"HardLink CLAUDE.md\nJunction rules/shared + từng skill"| CLAUDE["Claude Code\n(~/.claude)"]
+```
+
+---
+
+## 2. Bản đồ phân loại phạm vi (Scope) & mức độ dùng chung
 
 | Thư mục | Phạm vi áp dụng | Dùng chung giữa các AI | Có push lên Git? |
 | :--- | :--- | :--- | :--- |
@@ -21,7 +88,7 @@ Private repository lưu trữ và đồng bộ **1 nguồn duy nhất** toàn b�
 
 ---
 
-## 2. Setup đầy đủ trên máy mới (2 lệnh — ~10 giây)
+## 3. Setup đầy đủ trên máy mới (2 lệnh — ~10 giây)
 
 Yêu cầu: Windows đã cài Git và đăng nhập GitHub tài khoản `nexusvq`. Không cần quyền Administrator.
 
@@ -40,7 +107,7 @@ Lệnh `setup.ps1` tự động thực hiện:
 
 ---
 
-## 3. Lệnh vận hành hằng ngày
+## 4. Lệnh vận hành hằng ngày
 
 ```powershell
 # Kéo bản mới nhất từ GitHub và cập nhật liên kết (dùng khi mới mở máy / đổi máy)
@@ -58,7 +125,7 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.hieuvq-skill\scripts
 
 ---
 
-## 4. Nguyên tắc giữ kho sạch & an toàn
+## 5. Nguyên tắc giữ kho sạch & an toàn
 
 - **Không bọc wrapper**: mọi rule, skill, memory là file `.md` mở đọc/sửa trực tiếp.
 - **Mỗi file rule luôn giữ < 18 KB** (trần cứng 24 KB theo giới hạn Antigravity).
