@@ -32,6 +32,8 @@ HIEUVQ-SKILL/  (Local: C:\Users\ADMIN\.hieuvq-skill)
 │   ├── memory-manager/SKILL.md            #   Phân loại Rule/Skill/Memory & đồng bộ lên HIEUVQ-SKILL
 │   ├── revit-addin-delivery/SKILL.md      #   Build x64, kiểm manifest/lock DLL, CHANGELOG, bàn giao
 │   ├── revit-flow-auto-test/SKILL.md      #   Quy ước "review Revit" & "test tự động" qua MCP 765T Flow
+│   ├── revit-bridge-inverted-t-modeling/  #   [Bridge 3D] Dựng cầu xiên dầm T ngược (Loadable Family, U-diaphragm, KCG chữ L)
+│   ├── revit-bridge-qto-formwork/         #   [Bridge QTO] Sơn ván khuôn Paint, bóc KL BT-VK & format bảng KL chuẩn
 │   ├── nexus-ui-canvas-migration/SKILL.md #   Quy trình 6 bước chuyển UI Canvas + checklist 12 mục
 │   └── git-commit-review/SKILL.md         #   Review commit/PR/collaborator an toàn
 │

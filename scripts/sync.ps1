@@ -218,14 +218,9 @@ function Ensure-AntigravitySkillsJson {
     $skillsJsonPath = Join-Path $HomeDir '.gemini\config\skills.json'
     Ensure-ParentDir $skillsJsonPath
 
-    $normHome = Normalize-Path $HomeDir
-    $normSkills = Normalize-Path $SkillsDir
-    if ($normSkills.StartsWith($normHome + '\')) {
-        $rel = $SkillsDir.Substring($HomeDir.Length + 1) -replace '\\', '/'
-        $declaredPath = "~/$rel"
-    } else {
-        $declaredPath = $SkillsDir -replace '\\', '/'
-    }
+    # Antigravity requires an absolute filesystem path in skills.json (not '~/...').
+    $declaredPath = (Resolve-Path -LiteralPath $SkillsDir).Path
+    $normDeclared = Normalize-Path $declaredPath
 
     $obj = $null
     if (Test-Path -LiteralPath $skillsJsonPath) {
@@ -243,31 +238,45 @@ function Ensure-AntigravitySkillsJson {
 
     $entriesList = [System.Collections.Generic.List[object]]::new()
     $already = $false
+    $removedLegacy = $false
     foreach ($e in @($obj.entries)) {
-        if ($null -ne $e) {
-            $entriesList.Add($e)
-            if ($e.path -and ($e.path.TrimEnd('/') -ieq $declaredPath.TrimEnd('/'))) {
+        if ($null -eq $e) { continue }
+        $p = if ($e.path) { [string]$e.path } else { '' }
+        # Drop legacy tilde entry ('~/.hieuvq-skill/skills') so it never breaks Antigravity discovery
+        if ($p -match '^[~][/\\]\.hieuvq-skill[/\\]skills[/\\]?$') {
+            $removedLegacy = $true
+            continue
+        }
+        $pNorm = if ($p) { (Normalize-Path ($p -replace '/', '\')) } else { '' }
+        if ($pNorm -eq $normDeclared) {
+            if (-not $already) {
+                $entriesList.Add([PSCustomObject]@{ path = $declaredPath })
                 $already = $true
             }
+            if ($p -cne $declaredPath) { $removedLegacy = $true }
+        } else {
+            $entriesList.Add($e)
         }
     }
 
-    if ($already) {
+    if ($already -and -not $removedLegacy) {
         Write-Host "  [OK] Antigravity skills.json -> registered ($declaredPath)" -ForegroundColor Green
         return
     }
 
-    $entriesList.Add([PSCustomObject]@{ path = $declaredPath })
+    if (-not $already) {
+        $entriesList.Add([PSCustomObject]@{ path = $declaredPath })
+    }
     $obj.entries = @($entriesList)
 
     if ($WhatIf) {
-        Write-Host "  [WhatIf] Register '$declaredPath' in $skillsJsonPath" -ForegroundColor Yellow
+        Write-Host "  [WhatIf] Update $skillsJsonPath with absolute path '$declaredPath'" -ForegroundColor Yellow
         return
     }
 
     $json = $obj | ConvertTo-Json -Depth 10
     [System.IO.File]::WriteAllText($skillsJsonPath, $json + "`n", [System.Text.UTF8Encoding]::new($false))
-    Write-Host "  [UPDATED] Antigravity skills.json -> registered ($declaredPath)" -ForegroundColor Cyan
+    Write-Host "  [UPDATED] Antigravity skills.json -> registered absolute path ($declaredPath)" -ForegroundColor Cyan
 }
 
 function Invoke-LinkAll {
@@ -276,6 +285,7 @@ function Invoke-LinkAll {
     Write-Host "`n[1/3] Antigravity (~/.gemini)" -ForegroundColor White
     Ensure-FileLink -Source $GlobalRuleSrc -Dest (Join-Path $HomeDir '.gemini\GEMINI.md') -Label 'Antigravity global rule'
     Ensure-DirJunction -TargetDir $SharedRulesDir -LinkPath (Join-Path $HomeDir '.gemini\config\rules') -Label 'Antigravity shared rules'
+    Sync-PerSkillJunctions -DestSkillsRoot (Join-Path $HomeDir '.gemini\config\skills') -ToolName 'Antigravity'
     Ensure-AntigravitySkillsJson
 
     Write-Host "`n[2/3] Codex (~/.codex)" -ForegroundColor White
@@ -336,24 +346,38 @@ function Invoke-Doctor {
         }
     }
 
-    # Check skills.json
+    # Check skills.json (must use absolute path, no '~' entry)
     $skillsJsonPath = Join-Path $HomeDir '.gemini\config\skills.json'
+    $expectedSkillsNorm = Normalize-Path (Resolve-Path -LiteralPath $SkillsDir).Path
     if (Test-Path -LiteralPath $skillsJsonPath) {
         $raw = Get-Content -LiteralPath $skillsJsonPath -Raw
-        if ($raw -match 'hieuvq-skill/skills') {
-            Write-Host "  [OK]   Antigravity skills.json: registered" -ForegroundColor Green
+        $hasTilde = $raw -match '"~[/\\]\.hieuvq-skill'
+        $hasAbs = $false
+        try {
+            $parsed = $raw | ConvertFrom-Json
+            foreach ($ent in @($parsed.entries)) {
+                if ($ent -and $ent.path -and -not ($ent.path -match '^~') -and ((Normalize-Path ($ent.path -replace '/', '\')) -eq $expectedSkillsNorm)) {
+                    $hasAbs = $true
+                }
+            }
+        } catch {}
+        if ($hasAbs -and -not $hasTilde) {
+            Write-Host "  [OK]   Antigravity skills.json: registered (absolute path)" -ForegroundColor Green
+        } elseif ($hasTilde) {
+            Write-Host "  [FAIL] Antigravity skills.json: still contains '~' path (chay sync.ps1 -Mode link de sua)" -ForegroundColor Red; $issues++
         } else {
-            Write-Host "  [FAIL] Antigravity skills.json: missing hieuvq-skill/skills entry" -ForegroundColor Red; $issues++
+            Write-Host "  [FAIL] Antigravity skills.json: missing absolute path '$expectedSkillsNorm'" -ForegroundColor Red; $issues++
         }
     } else {
         Write-Host "  [FAIL] Antigravity skills.json: MISSING" -ForegroundColor Red; $issues++
     }
 
-    # Check per-skill junctions
+    # Check per-skill junctions in Antigravity, Codex & Claude
     $repoSkills = Get-ChildItem -Path $SkillsDir -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'SKILL.md') }
     foreach ($toolPair in @(
-        @{ Name = 'Codex';  Root = (Join-Path $HomeDir '.codex\skills') }
-        @{ Name = 'Claude'; Root = (Join-Path $HomeDir '.claude\skills') }
+        @{ Name = 'Antigravity'; Root = (Join-Path $HomeDir '.gemini\config\skills') }
+        @{ Name = 'Codex';       Root = (Join-Path $HomeDir '.codex\skills') }
+        @{ Name = 'Claude';      Root = (Join-Path $HomeDir '.claude\skills') }
     )) {
         $okCount = 0
         foreach ($sk in $repoSkills) {

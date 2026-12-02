@@ -111,6 +111,8 @@ $SecretRegexes = @(
     @{ Name = 'Private Key Block'; Pattern = '-----BEGIN [A-Z ]*PRIVATE KEY-----' }
 )
 
+$ScanExtensions = @('.md', '.txt', '.json', '.ps1', '.rules', '.yaml', '.yml', '.toml', '.py', '.cs', '.sh', '.env', '')
+
 foreach ($f in $AllFiles) {
     $rel = $f.FullName.Substring($RepoRoot.Length + 1)
     foreach ($pat in $ForbiddenFilePatterns) {
@@ -119,16 +121,51 @@ foreach ($f in $AllFiles) {
         }
     }
     if ($f.FullName -eq $PSCommandPath) { continue }
-    if ($f.Extension -in @('.md', '.txt', '.json', '.ps1', '.rules', '.yaml', '.yml', '.toml')) {
+    if ($f.Extension.ToLowerInvariant() -in $ScanExtensions) {
         $text = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)
         foreach ($sr in $SecretRegexes) {
             if ($text -match $sr.Pattern) {
-                $Errors.Add("Phat hien nghi ngo lo bi mat ($($sr.Name)) trong: $rel")
+                $Errors.Add("Phat hien nghi ngo lo bi mat ($($sr.Name)) trong working tree: $rel")
             }
         }
     }
 }
-Write-Host "  [Security] Scanned $($AllFiles.Count) file(s) for secrets/forbidden artifacts." -ForegroundColor Gray
+
+# 4b. Scan Git STAGED index blobs so secrets staged-then-removed from working tree cannot bypass pre-commit!
+$StagedScanned = 0
+if (Test-Path (Join-Path $RepoRoot '.git')) {
+    $stagedLines = @(git -C $RepoRoot diff --cached --name-only --diff-filter=ACMR 2>$null)
+    foreach ($stagedRel in $stagedLines) {
+        if (-not $stagedRel) { continue }
+        $stagedRelNorm = $stagedRel.Trim()
+        if (-not $stagedRelNorm) { continue }
+        $StagedScanned++
+        $fileName = [System.IO.Path]::GetFileName($stagedRelNorm)
+        $ext = [System.IO.Path]::GetExtension($stagedRelNorm).ToLowerInvariant()
+
+        # Block accidentally force-staged local/ private files
+        if (($stagedRelNorm -match '^(rules|memory)/local/') -and ($fileName -ne 'README.md')) {
+            $Errors.Add("Khong duoc stage file local rieng may: $stagedRelNorm")
+        }
+        foreach ($pat in $ForbiddenFilePatterns) {
+            if ($fileName -like $pat) {
+                $Errors.Add("File cam commit dang duoc stage: $stagedRelNorm")
+            }
+        }
+        if ($stagedRelNorm -ieq 'scripts/validate.ps1') { continue }
+        if ($ext -in $ScanExtensions) {
+            $blobRaw = git -C $RepoRoot show ":$stagedRelNorm" 2>$null | Out-String
+            if ($blobRaw) {
+                foreach ($sr in $SecretRegexes) {
+                    if ($blobRaw -match $sr.Pattern) {
+                        $Errors.Add("Phat hien nghi ngo lo bi mat ($($sr.Name)) trong noi dung DA STAGE: $stagedRelNorm")
+                    }
+                }
+            }
+        }
+    }
+}
+Write-Host "  [Security] Scanned $($AllFiles.Count) working file(s) and $StagedScanned staged file(s) for secrets/forbidden artifacts." -ForegroundColor Gray
 
 # Summary
 if ($Warnings.Count -gt 0) {
