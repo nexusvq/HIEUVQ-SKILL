@@ -1,7 +1,7 @@
 # Bài Học Kinh Nghiệm Chung (Global Memory)
 
 > **Phạm vi:** Global — bài học đa dự án áp dụng trên mọi máy tính.
-> **Cập nhật gần nhất:** 2026-11-26
+> **Cập nhật gần nhất:** 2026-12-02
 
 ---
 
@@ -23,3 +23,9 @@
 
 - Mở file DLL với `FileAccess.Read` + `FileShare.None` vẫn có thể thành công dù Revit đang map image và chặn ghi đè. Phải kiểm bằng handle `FileAccess.ReadWrite` + `FileShare.None` (không ghi dữ liệu) kết hợp xác nhận tiến trình.
 - Đọc `<Assembly>` trong manifest `.addin` trước khi build; tránh truyền `-p:Platform=x64` khi manifest đang trỏ vào `bin\Debug\...` khiến DLL mới rơi nhầm sang `bin\x64\Debug\...`.
+
+## 4. Nghiệm thu tự động trên mô hình Revit & Hiện trường sạch sau test (bài học 2026-12-02)
+
+- **Phải khôi phục trạng thái CHUẨN ĐẸP NHẤT trên các model đang mở sau khi chạy test tự động:** các ca thử nghiệm biến thể, tắt bớt phần tử, tăng kích thước quá cỡ hoặc cố tình gây lỗi chỉ được `RollBack()` hoặc chụp ảnh đưa vào báo cáo — **không** để sót hiện trường test trên model đang mở khiến anh soi Revit bị hiểu nhầm là lỗi add-in. Nếu cố tình giữ lại trạng thái đặc biệt để anh xem trực tiếp, bắt buộc báo rõ ngay đầu báo cáo.
+- **Tự kiểm đầu vào của chính script test:** khi script tự lọc phần tử trên model thật, luôn sắp xếp đúng thứ tự hình học và kiểm tra khoảng cách/số lượng thực tế (tránh cắt `list[:N]` chưa sort làm nhảy cóc đối tượng tạo kết quả giả).
+- Quy trình nghiệm thu đa tầng đầy đủ đã được chuẩn hóa tại skill `revit-addin-acceptance-testing`.

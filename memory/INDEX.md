@@ -11,7 +11,7 @@
 | :--- | :--- | :--- |
 | [profile.md](./global/profile.md) | Thông tin làm việc của anh, tài khoản GitHub `nexusvq`, tech stack (Revit 2025, .NET 8, AutoCAD), MCP servers (`765T-Forge`, `765T-Flow`) | Khi bắt đầu máy mới hoặc cần xác nhận môi trường/tool trên máy |
 | [preferences.md](./global/preferences.md) | Gu giao tiếp, trình bày kèm sơ đồ minh họa, phong cách báo cáo, cách đề xuất phương án, quy tắc không hỏi lại việc đã chốt | Khi viết giải thích phức tạp, đề xuất UI/kiến trúc hoặc chuyển sang AI khác |
-| [lessons.md](./global/lessons.md) | Bài học chung đa dự án: hoàn thiện tổng quát không vá cục bộ, kiểm khóa DLL `ReadWrite`, Windows Junction/HardLink không cần Admin | Khi gặp lỗi môi trường build/deploy, Git hoặc thiết kế quy trình mới |
+| [lessons.md](./global/lessons.md) | Bài học chung đa dự án: hoàn thiện tổng quát không vá cục bộ, kiểm khóa DLL `ReadWrite`, Windows Junction/HardLink không cần Admin, khôi phục hiện trường chuẩn sau test tự động | Khi gặp lỗi môi trường build/deploy, Git, nghiệm thu tự động hoặc thiết kế quy trình mới |
 
 ---
 
