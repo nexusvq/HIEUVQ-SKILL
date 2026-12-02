@@ -40,6 +40,15 @@ Không nhồi toàn bộ tài liệu vào ngữ cảnh. Chỉ đọc đúng file
 
 - Khi anh yêu cầu **lưu rule / skill / memory mới** hoặc **đồng bộ kho**, kích hoạt skill `memory-manager` (`~/.hieuvq-skill/skills/memory-manager/SKILL.md`).
 
+### Phân luồng Git Repo (Tuyệt đối không push nhầm repo)
+
+| Nội dung thay đổi | Repo GitHub đích | Thư mục cục bộ / Cách đồng bộ |
+| :--- | :--- | :--- |
+| **Rules, Skills, Memory AI** | `github.com/nexusvq/HIEUVQ-SKILL` | `~/.hieuvq-skill` (`sync.ps1 -Mode pull \| push`) |
+| **Source code Add-in Revit (NEXUS TOOL)** | `github.com/nexusvq/HIEUVQ.Tools` | `D:\HIEUVQ.Tools\HIEUVQ.Tools` (pull/push bằng Git trực tiếp trong workspace, kiểm tra đúng nhánh & không đẩy nhầm sang `HIEUVQ-SKILL`) |
+
+- Trước khi `push` (khi anh yêu cầu), luôn nêu rõ **tên repo + nhánh + danh sách file thay đổi** để tránh nhầm lẫn giữa 2 repo.
+
 ---
 
 ## 3. Quy trình làm việc chuẩn
