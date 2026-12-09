@@ -1,7 +1,7 @@
 # Bài Học Kinh Nghiệm Chung (Global Memory)
 
 > **Phạm vi:** Global — bài học đa dự án áp dụng trên mọi máy tính.
-> **Cập nhật gần nhất:** 2026-12-02
+> **Cập nhật gần nhất:** 2026-12-10
 
 ---
 
@@ -29,3 +29,9 @@
 - **Phải khôi phục trạng thái CHUẨN ĐẸP NHẤT trên các model đang mở sau khi chạy test tự động:** các ca thử nghiệm biến thể, tắt bớt phần tử, tăng kích thước quá cỡ hoặc cố tình gây lỗi chỉ được `RollBack()` hoặc chụp ảnh đưa vào báo cáo — **không** để sót hiện trường test trên model đang mở khiến anh soi Revit bị hiểu nhầm là lỗi add-in. Nếu cố tình giữ lại trạng thái đặc biệt để anh xem trực tiếp, bắt buộc báo rõ ngay đầu báo cáo.
 - **Tự kiểm đầu vào của chính script test:** khi script tự lọc phần tử trên model thật, luôn sắp xếp đúng thứ tự hình học và kiểm tra khoảng cách/số lượng thực tế (tránh cắt `list[:N]` chưa sort làm nhảy cóc đối tượng tạo kết quả giả).
 - Quy trình nghiệm thu đa tầng đầy đủ đã được chuẩn hóa tại skill `revit-addin-acceptance-testing`.
+
+## 5. Kiểm thử phủ 100% tùy chọn Popup đa dự án & Lưu file Revit an toàn (bài học 2026-12-10)
+
+- **Chống tuyệt đối bệnh "vá riêng model lỗi / test lặp 1 cấu hình":** Mọi lỗi anh phát hiện trên 1 dự án đều phải xem là lỗi hệ thống; nghiệm thu sống phải xóa sạch dữ liệu cũ trong RAM, phủ **100% mọi tùy chọn popup UI** xuyên suốt bộ dự án mẫu, tự chủ sửa gốc & chạy hồi quy lại trong phiên, và xuất báo cáo PDF (đúng 1 trang / dự án, vẽ từ tọa độ Solid thật, tự soi mắt từng trang) trước khi bàn giao.
+- **Lưu file `.rvt` khi anh yêu cầu `(save)` trước khi đóng Revit:** `pyrevit agent run --mode=query` mở sẵn `TransactionGroup` nên Revit API chặn `doc.Save()`; hãy dùng MCP `765T Flow` (`file_save_document`) theo từng `documentKey`, xác nhận `SAVE_SUCCEEDED`, `modified = false` và kiểm tra timestamp trên đĩa trước khi đóng Revit.
+- **Revit 2025 xóa Family cũ kèm sub-element nội bộ:** `Document.Delete(family)` có thể kéo theo phần tử nội bộ thuộc `OST_PreviewLegendComponents (-2000576)` (tương tự `-2000575`, có `OwnerViewId == InvalidElementId`); bộ lọc an toàn chống xóa dây chuyền cần nhận diện đúng loại sub-element vô hại này để tránh rollback giả khi đổi chế độ gom/tên Family.

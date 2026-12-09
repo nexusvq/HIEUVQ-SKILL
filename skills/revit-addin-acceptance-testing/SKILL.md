@@ -2,9 +2,11 @@
 name: revit-addin-acceptance-testing
 description: >-
   Nguyên lý và quy trình kiểm thử, nghiệm thu tự động đa tầng (Offline 360°/Unit + Render UI DPI thật +
-  Staging DLL cô lập + Live Revit đa dự án + Đối chứng hình học 3D & Khôi phục trạng thái chuẩn sau test)
+  Staging DLL cô lập + Live Revit đa dự án phủ 100% tùy chọn popup, xóa sạch dữ liệu cũ, tự truy sửa triệt để lỗi hệ thống +
+  Đối chứng hình học 3D, bảo toàn ID/Tag/DIM & Xuất báo cáo PDF hoàn chỉnh kiểm mắt từng trang)
   áp dụng tổng quát cho mọi add-in Revit 2025 (.NET 8, WPF, x64). Dùng khi cần kiểm thử toàn diện,
-  nghiệm thu tính năng mới, chạy ma trận biến thể, kiểm tra hồi quy đa mô hình hoặc xuất báo cáo nghiệm thu trực quan kèm hình ảnh.
+  nghiệm thu tính năng mới, chạy ma trận phủ 100% tùy chọn popup trên đa mô hình, kiểm tra hồi quy
+  hoặc xuất báo cáo nghiệm thu PDF/Markdown trực quan kèm hình ảnh.
 ---
 
 # Nguyên Lý & Quy Trình Kiểm Thử Nghiệm Thu Tự Động Revit Add-in (Tổng Quát)
@@ -29,18 +31,20 @@ description: >-
    - Gắn **chốt chặn an toàn (Safety Abort Guard)** ở đầu mọi script live để tự hủy ngay nếu phát hiện tài liệu đang làm việc của anh trong instance mục tiêu.
    - Khi Revit đang mở: **build DLL sang thư mục Staging tách biệt** (nạp qua `AssemblyLoadContext` riêng), **không bao giờ ghi đè DLL canonical đang bị khóa**, **không tự đóng/kill Revit ngoài phạm vi cho phép**, và **không bao giờ lưu/ghi đè file `.rvt` dự án gốc**.
 
-3. **Ma trận kịch bản có tư duy kỹ thuật — không test vẹt, không vá cục bộ:**
-   - Chọn biến thể kiểm thử **phù hợp đúng bản chất kỹ thuật của từng loại kết cấu/model** (không ép thử tùy chọn vô nghĩa lên sai họ đối tượng).
+3. **Ma trận phủ 100% tùy chọn Popup — Cấm test lặp 1 cấu hình, cấm vá theo 1 model:**
+   - **Tư duy lỗi hệ thống:** Khi anh chỉ ra 1 lỗi trên 1 model cụ thể với 1 bộ thông số cụ thể, **luôn mặc định mọi dự án khác và dự án tương lai đều có thể gặp cùng gốc lỗi đó**. Phải truy gốc toán học/hình học/API để sửa triệt để toàn hệ thống — **tuyệt đối cấm vá cục bộ cho riêng 1 model** hay chỉ chạy lặp lại 1 cấu hình mặc định.
+   - **Phủ 100% mọi tùy chọn trong popup UI (chạy thật, không giả định):** Liệt kê toàn bộ dropdown, checkbox, chế độ đo, mốc tham chiếu, kiểu mặt cắt, kiểu bám thành/đáy/đỉnh, biên ngoài, chế độ gom, dung sai (gồm cả nhập tay dấu phẩy `,` kiểu Việt Nam), mẫu tên tùy chỉnh và các tổ hợp chéo hợp lệ đúng bản chất từng họ kết cấu — duyệt sống xuyên suốt **toàn bộ bộ dự án mẫu** (thẳng, xéo dương/âm, vồng, dốc dọc/ngang, 1 nhịp và đa nhịp).
+   - **Vòng lặp chủ động Tự phát hiện → Sửa gốc → Kiểm chứng lại (Proactive Fix-and-Reverify):** Trong lúc chạy ma trận sống, hễ phát hiện bất kỳ `Error`, `Warning`, va chạm `Hard Clash`, sai khác Preview vs Thực tế, lỗi gom Family, lỗi rollback xóa Family cũ hoặc điểm nghẽn hiệu năng → **tự chủ chẩn đoán gốc, sửa triệt để trong source, rebuild Staging DLL và chạy hồi quy lại toàn bộ các model bị ảnh hưởng** trước khi báo cáo (không để tồn lỗi chờ anh soi mới sửa). Khi tối ưu hiệu năng, **cấm dùng bước sàng lọc xấp xỉ/thoát sớm làm tụt độ chính xác hình học**; chỉ dùng tối ưu chính xác 100% (như cache lát cắt tĩnh bất biến).
    - Luôn phủ đủ **2 mặt**:
-     - *Ca chuẩn (Happy Path):* tạo mới chuẩn, cập nhật tại chỗ, biến thể thông số hợp lệ, quy mô lớn.
+     - *Ca chuẩn & Đa cấu hình (Happy Path + Exhaustive Popup Matrix):* tạo mới sạch, cập nhật tại chỗ đa lượt đổi cấu hình, mọi biến thể popup hợp lệ, đa nhịp, quy mô lớn.
      - *Ca biên & Bảo vệ dữ liệu (Negative / Guard Cases):* chọn thiếu/lỗi 1 phần tử trong nhóm đang bật, hủy xác nhận, trùng tên/đổi tên sang phạm vi của bộ khai báo khác, phần tử bị ẩn trong View, xóa thủ công phần tử kết quả, dịch chuyển/xoay phần tử phụ thuộc, xóa dây chuyền ngoài phạm vi xác nhận (`Tag`/`DIM`), nhấn `Esc`, và `Undo` 1 bước.
-   - Khi có lỗi: **chẩn đoán nguyên nhân gốc** (phân biệt rõ lỗi code add-in vs lỗi đầu vào script test vs đặc thù dữ liệu model). **Cấm vá cục bộ** chỉ để qua riêng 1 model/ca test.
 
-4. **Kỷ luật HIỆN TRƯỜNG SẠCH SAU TEST (Clean-State Handoff — BẮT BUỘC):**
+4. **Kỷ luật HIỆN TRƯỜNG SẠCH & TRẠNG THÁI BÀN GIAO RÕ RÀNG (Clean-State Handoff — BẮT BUỘC):**
    - Mọi ca thử nghiệm gây biến dạng, cố tình tạo lỗi, tắt bớt phần tử, dịch chuyển đối tượng chủ hoặc đặt thông số cực đoan phải tuân thủ nghiêm ngặt:
      1. **Chụp ảnh & thu readback tại thời điểm chạy ca test đó để đưa vào báo cáo**, sau đó **`RollBack()`** (nếu chạy trong `TransactionGroup`) hoặc **dọn sạch** khỏi model.
-     2. **Kết thúc toàn bộ vòng test, BẮT BUỘC dựng/khôi phục lại trạng thái CHUẨN ĐẸP NHẤT** (đủ 100% phần tử liên tiếp, đúng thông số chuẩn mặc định, `0` ô bị tắt thử nghiệm, `0` rác Family/DataStorage test) trên tất cả các model đang mở trong tab test để anh mở Revit lên là thấy kết quả chuẩn.
-     3. **Ngoại lệ duy nhất:** nếu có lý do kỹ thuật cần giữ lại một trạng thái biến thể/lỗi ngay trong model để anh soi trực tiếp, **BẮT BUỘC phải thông báo nổi bật ngay đầu báo cáo** (nêu rõ tên model, trạng thái đang giữ lại và lý do). Không bao giờ để sót hiện trường test khiến anh hiểu nhầm là lỗi add-in.
+     2. **Mặc định sau vòng test:** dựng/khôi phục lại trạng thái **CHUẨN ĐẸP NHẤT** (đủ 100% phần tử liên tiếp, đúng thông số chuẩn mặc định, `0` ô bị tắt thử nghiệm, `0` rác Family/DataStorage test) trên tất cả các model đang mở trong tab test để anh mở Revit lên là thấy kết quả chuẩn.
+     3. **Chế độ bàn giao đa kịch bản (khi anh yêu cầu mỗi dự án 1 khai báo khác nhau):** giữ mỗi tab đang mở ở đúng 1 cấu hình hợp lệ khác nhau đã vượt qua `0E/0W` (ghi sạch sau khi xóa trắng dữ liệu cũ), và **BẮT BUỘC liệt kê bảng trạng thái thực tế của từng tab ngay trong báo cáo** (tên cầu, cấu hình đang giữ, số viên, số Family, thể tích, va chạm) để anh soi trực tiếp không nhầm lẫn.
+     4. **Không tự lưu file `.rvt` gốc** trừ khi anh yêu cầu rõ `(save)` trên bộ file bản sao test. Khi anh yêu cầu lưu toàn bộ file bản sao rồi đóng Revit: lưu ý `pyrevit agent --mode=query` mở sẵn `TransactionGroup` nên Revit chặn `doc.Save()`; hãy lưu từng `documentKey` qua MCP `765T Flow` (`file_save_document`), xác nhận `SAVE_SUCCEEDED`, `modified = false` và kiểm tra timestamp mới trên đĩa rồi mới đóng Revit bằng `CloseMainWindow()`.
 
 5. **Bằng chứng 2 lớp song song (Quantitative Readback + Visual Proof):**
    - Mọi kết luận ĐẠT đều phải đi kèm:
@@ -74,21 +78,21 @@ flowchart LR
 - Khi đụng các API nhạy cảm hoặc đặc thù theo phiên bản Revit (`ChangeTypeId` trên Adaptive/FamilyInstance, `LoadFamily` overwrite, `GetDependentElements`, `Document.Delete` trả về internal sub-elements hay cascade delete `Tag`/`Dimension`, `ExtensibleStorage` `AccessLevel`, `View` visibility, `Join/Cut`):
   - Chạy **1 probe nhanh tự `RollBack()`** ngay trên model test thật để ghi nhận chính xác tập phần tử, ngoại lệ và hành vi thực tế của Revit 2025, không suy đoán theo tài liệu.
 
-### Giai đoạn 3 — Nghiệm thu LIVE trên đa dự án thật (Staging DLL)
+### Giai đoạn 3 — Nghiệm thu LIVE trên đa dự án thật (Staging DLL — Phủ 100% tùy chọn Popup)
 1. Build DLL sang thư mục Staging riêng (tránh chạm DLL canonical nếu Revit đang mở) và nạp qua `AssemblyLoadContext` cô lập.
-2. **Tự kiểm chứng đầu vào của chính script test trước khi kết luận:**
+2. **Xóa sạch dữ liệu cũ trong RAM trước khi chạy mới (Wipe-Before-Fresh-Run):** trên bộ file bản sao test (`*_DN.rvt`...), dọn sạch 100% `FamilyInstance`, `Family` cũ do add-in tạo và `DataStorage` khai báo cũ trong RAM trước khi chạy vòng test mới để bảo đảm kết quả phản ánh đúng 100% bản code hiện tại (không bị che bởi dữ liệu tồn dư cũ).
+3. **Tự kiểm chứng đầu vào của chính script test trước khi kết luận:**
    - Khi script tự lọc đối tượng đầu vào (dầm, trụ, tuyến, sàn...), luôn sắp xếp đúng thứ tự hình học và in ra kiểm tra khoảng cách/số lượng thực tế (ví dụ không cắt `list[:N]` chưa sort làm nhảy cóc đối tượng gây sai lệch giả).
-3. Chạy đủ **5 nhóm bài kiểm thử bắt buộc** (chọn bộ model đa dạng: thẳng, xéo dương/âm, dốc dọc/ngang, vồng, nhiều đơn nguyên, nhiều họ kết cấu):
-   - **Nhóm A — Dựng mới chuẩn & Hình học 3D:** kiểm số lượng, vị trí, kích thước bao, thể tích, số mặt, `0.00 cm³` Hard Clash Boolean với kết cấu liền kề, `0` Family rác.
-   - **Nhóm B — Khai báo cũ, Highlight theo View & Reload:** kiểm lưu `DataStorage` nguyên tử trong cùng `TransactionGroup`, ẩn 1–2 phần tử khỏi `ActiveView` rồi xác nhận chỉ làm sáng đúng các phần tử còn hiển thị, nạp lại khai báo khôi phục đủ thông số.
-   - **Nhóm C — Phát hiện biến động (Drift) & Bảo vệ dữ liệu:**
+4. Chạy đủ **6 nhóm bài kiểm thử bắt buộc** xuyên suốt toàn bộ danh sách dự án mẫu (thẳng, xéo dương/âm, dốc dọc/ngang, vồng, nhiều đơn nguyên, nhiều nhịp, nhiều họ kết cấu):
+   - **Nhóm A — Ma trận QA phủ 100% tùy chọn Popup (chạy thật):** quét toàn bộ các biến thể hình học/cấu hình popup hợp lệ trên từng dự án (bề dày, mặt cắt dọc, kiểu đỉnh/đáy/thành, cắt gọt `Trim ON/OFF`, biên ngoài, mốc đo, độ xiên/vuông góc `⊥ 90°`, quét `4 chế độ gom × 6 dung sai`) — ghi nhận đầy đủ số phần tử, thể tích, số Family, thể tích giao cắt Boolean 3D (`cm³`), `Error`, `Warning`, thời gian chạy.
+   - **Nhóm B — Dựng mới & Cập nhật đa lượt sống (`Create / Update` nối tiếp):** trên mỗi dự án chạy `2–4` lượt ghi thật đổi cấu hình (đổi mặt cắt, đổi chế độ gom, đổi dung sai, đổi mẫu tên, thêm/bớt phần tử, dựng đa nhịp `N1 + N2`) → đo thật `ElementId`/`UniqueId` giữ nguyên tại chỗ (`100%`), `0` tên `_TMP`/hậu tố trùng, `0` Family thừa mồ côi, `0` rollback crash do sub-element nội bộ Revit 2025 (như `OST_PreviewLegendComponents -2000576`), và `Hard Clash = 0.00 cm³`.
+   - **Nhóm C — Khai báo cũ, Highlight theo View & Reload (Tab 4):** kiểm lưu `DataStorage` nguyên tử trong cùng `TransactionGroup`, ẩn 1–2 phần tử khỏi `ActiveView` rồi xác nhận chỉ làm sáng đúng các phần tử còn hiển thị, nạp lại khai báo xác nhận `SyncState = Synced` và khôi phục đủ 100% thông số mới (kể cả tương thích ngược file cũ).
+   - **Nhóm D — Phát hiện biến động (Drift) & Bảo vệ dữ liệu (`Tag`/`DIM`):**
      - Xóa thủ công 1 phần tử → phát hiện `PartialMissing`.
      - Dịch chuyển/xoay 1 phần tử phụ thuộc (trong `TransactionGroup` rồi `RollBack`) → phát hiện `DependencyChanged`.
-     - Gắn `Tag` + `DIM` thật lên phần tử kết quả rồi thử: (i) làm lỗi 1 phần tử đang bật, (ii) hủy hộp thoại xác nhận, (iii) xóa dây chuyền phần tử ngoài phạm vi chưa xác nhận, (iv) tạo mới/đổi tên đè sang phạm vi của bộ khai báo khác → xác nhận **bảo toàn 100% ID, Tag, DIM, bộ khác nguyên vẹn và `RollBack` sạch**.
-   - **Nhóm D — Cập nhật tại chỗ & Biến thể thông số:**
-     - Cập nhật thông số (bề dày, cao độ, góc, tắt/bật 1 phần tử có chủ đích, đổi tên bộ sang tên mới hợp lệ) → kiểm chứng `ElementId`/`UniqueId`/Tag/DIM của các phần tử giữ lại không bị mất, `0` đối tượng cũ sót lại.
-   - **Nhóm E — Hoàn tác (`Undo`) & Hồi quy đa dự án:**
-     - Xác minh 1 bước `Undo` hoàn tác gọn cả hình học lẫn `DataStorage`; lặp lại kiểm chứng xuyên suốt toàn bộ danh sách dự án mẫu.
+     - Gắn `Tag` (`IndependentTag`) + `DIM` thật lên phần tử kết quả trên View rồi thử cập nhật đổi hình học/gom/tên và thử các ca lỗi/hủy/xóa dây chuyền/trùng tên bộ khác → xác nhận **bảo toàn 100% `ElementId`, `Tag`, `DIM`, bộ khác nguyên vẹn và `RollBack` sạch**.
+   - **Nhóm E — Vòng lặp Tự sửa gốc & Hồi quy lại (Fix-and-Reverify):** nếu bất kỳ biến thể nào ở Nhóm A–D phát sinh `Error`/`Warning`/va chạm/lệch gom → truy gốc sửa phổ quát, rebuild Staging DLL mới (`r2`, `r3`...) và chạy lại xác minh toàn bộ các model bị ảnh hưởng + kiểm tra không gây hồi quy các model đã đạt trước đó.
+   - **Nhóm F — Hoàn tác (`Undo`) nguyên tử:** xác minh 1 bước `Undo` hoàn tác gọn cả hình học, Family lẫn `DataStorage`.
 
 ### Giai đoạn 4 — Chụp bằng chứng & Khôi phục hiện trường CHUẨN (BẮT BUỘC)
 1. Chụp ảnh đối chứng cho các ca đặc biệt (ca biến thể, ca có Tag/DIM, ca cô lập 2 bộ, giao diện khi chặn lỗi) ngay lúc chạy test để đưa vào báo cáo.
@@ -96,25 +100,31 @@ flowchart LR
 3. **Chạy lại cấu hình CHUẨN ĐẸP NHẤT** (đủ 100% phần tử chuẩn, thông số chuẩn mặc định, `0` ô bị tắt thử nghiệm) trên từng model đang mở trong tab test, xác minh lại số lượng & kích thước bao hợp lý, và chụp ảnh trạng thái chuẩn nếu cần.
 4. **Không lưu file `.rvt`** (giữ nguyên file gốc trên đĩa).
 
-### Giai đoạn 5 — Báo cáo Nghiệm thu Trực quan & Chuyển giao Build chính thức
-1. Tạo 1 Artifact báo cáo `.md` (hoặc PDF nếu có nhiều biến thể) gồm:
-   - Thông tin bản DLL đã test (`Staging` vs `Canonical`, dung lượng, kiến trúc `x64`, `SHA-256`).
-   - Bảng kết quả tổng hợp: Offline Tests, Ca bảo vệ dữ liệu (Tag/DIM/Lỗi/Hủy/Xung đột), và từng dự án Live Revit (số phần tử, thể tích, giữ ID tại chỗ, Hard Clash, PASS/FAIL).
-   - Carousel ảnh 3D/2D Revit thật & ảnh giao diện WPF (`125% DPI`, Light/Dark).
-   - **Ghi chú rõ trạng thái hiện tại của các model đang mở trong tab test** (đã khôi phục chuẩn 100%, hay có model nào cố tình giữ lại trạng thái đặc biệt để anh xem).
-2. Phân tách rõ bước tiếp theo: khi anh duyệt kết quả và đóng Revit → chuyển sang quy trình `revit-addin-delivery` để kiểm nhả khóa `ReadWrite`, build/nạp DLL canonical (`Debug`/`Release`), cập nhật `CHANGELOG.MD` và chỉ commit/push khi anh yêu cầu.
+### Giai đoạn 5 — Báo cáo Nghiệm thu Trực quan (PDF / Markdown) & Chuyển giao Build chính thức
+1. **Khi nghiệm thu đa dự án / ma trận popup đầy đủ — Xuất 1 file PDF hoàn chỉnh đạt chuẩn kỹ thuật:**
+   - **Trang 1 (Executive Dashboard):** Tổng hợp toàn bộ dự án, tổng biến thể QA, tổng viên 3D, `Error/Warning`, tổng lượt ghi thật, tỷ lệ giữ `ElementId`/Tag, thông tin DLL (`Staging` vs `Canonical`, kiến trúc `x64`, `SHA-256`).
+   - **Trang 2 (Lỗi gốc rễ đã tự phát hiện & sửa triệt để):** Bảng nguyên nhân gốc → giải pháp tổng quát → kết quả đo Trước/Sau kèm sơ đồ kỹ thuật SVG.
+   - **Trang 3–4 (Hướng dẫn từng bước + UI thật + Ma trận phủ 100% Popup):** Các bước khai báo đầy đủ, ảnh chụp giao diện WPF thật ở **`125% DPI` (Sáng & Tối)**, và bảng chứng minh đã duyệt 100% tùy chọn trong popup UI.
+   - **Các trang chi tiết dự án (BẮT BUỘC đúng 1 trang / 1 dự án, không tràn trang lỡ cỡ):**
+     - Bản vẽ kỹ thuật SVG (mặt cắt / mặt đứng / biên dạng đặc thù) **vẽ trực tiếp từ tọa độ Solid thật trích xuất trong Revit** (không dùng hình minh họa chung chung).
+     - Bảng đầy đủ từng biến thể QA, bảng ma trận gom/dung sai, nhật ký các lượt ghi sống (`Create/Update`, giữ `ElementId`, `Tag`, `Tab 4 Synced`) và danh sách Family thực tế đang hiện trên tab Revit.
+   - **Tự kiểm mắt từng trang PDF trước khi bàn giao:** mở đọc/soi trực tiếp toàn bộ số trang PDF để xác nhận `0` tràn trang mồ côi, `0` chữ đè nhau trong SVG, `0` cắt bảng/vỡ layout.
+2. **Ghi chú rõ trạng thái hiện tại của các model đang mở** (đã khôi phục chuẩn 100%, hay giữ mỗi dự án 1 khai báo đại diện khác nhau theo yêu cầu của anh) và chỉ rõ đã lưu file hay giữ nguyên chưa lưu.
+3. Phân tách rõ bước tiếp theo: khi anh duyệt kết quả và đóng Revit (hoặc yêu cầu lưu & đóng Revit) → chuyển sang quy trình `revit-addin-delivery` để kiểm nhả khóa `ReadWrite`, build/nạp DLL canonical (`Debug`/`Release`), đối chiếu `SHA-256`, cập nhật `CHANGELOG.MD` và chỉ commit/push khi anh yêu cầu.
 
 ---
 
-## 3. Checklist 10 Điểm Tự Kiểm Trước Khi Báo Cáo
+## 3. Checklist 12 Điểm Tự Kiểm Trước Khi Báo Cáo
 
 - [ ] Đã xác nhận danh sách PID/tài liệu đang mở và **tuyệt đối không chạm** tab dự án làm việc của anh.
 - [ ] Đã chạy và vượt qua 100% bộ test Offline (logic, phổ tham số, luật an toàn) trước khi kết luận.
 - [ ] Đã render và **tự soi bằng mắt** ảnh giao diện WPF ở `125% DPI` (Light & Dark), không cắt chữ / chồng nhãn.
 - [ ] Đã kiểm tra đầu vào của chính script test đúng thứ tự, đủ phần tử liên tiếp (không để lỗi script tạo kết quả giả).
+- [ ] Đã xóa sạch dữ liệu add-in cũ trong RAM (khi chạy vòng test sạch) và phủ **100% tùy chọn popup UI** trên toàn bộ bộ dự án mẫu thay vì lặp lại 1 cấu hình mặc định.
+- [ ] Mọi lỗi/cảnh báo phát sinh trong quá trình test đã được **tự truy gốc sửa triệt để toàn hệ thống** (cấm vá riêng 1 model), rebuild Staging DLL và kiểm chứng hồi quy lại.
 - [ ] Đã kiểm chứng trên Revit 2025 thật bằng DLL Staging cô lập (`0` ghi đè DLL canonical khi Revit đang chạy).
 - [ ] Đã kiểm đủ các ca bảo vệ dữ liệu: lỗi 1 phần, hủy xác nhận, trùng tên phạm vi khác, bảo toàn `ElementId` + `Tag` + `DIM`, `Hard Clash = 0.00 cm³`.
 - [ ] Mọi ca lỗi / biến thể phá hoại đã được chụp vào báo cáo và **`RollBack` / dọn sạch** khỏi model.
-- [ ] Toàn bộ model đang mở ở tab test đã được **khôi phục về trạng thái CHUẨN ĐẸP NHẤT** (hoặc đã ghi chú nổi bật ngay đầu báo cáo nếu cố tình giữ lại trạng thái đặc biệt).
-- [ ] Không có file `.rvt` gốc nào bị lưu đè; không tự đóng Revit, không tự push Git ngoài yêu cầu.
-- [ ] Báo cáo phân tách rạch ròi bằng chứng **Offline** vs **Live Revit**, có đủ số liệu readback, `SHA-256` và hình ảnh đối chứng.
+- [ ] Toàn bộ model đang mở ở tab test đã ở trạng thái bàn giao sạch rõ ràng (chuẩn đẹp nhất hoặc mỗi cầu 1 cấu hình đại diện theo yêu cầu và đã liệt kê rõ từng tab trong báo cáo).
+- [ ] Không tự lưu đè `.rvt` gốc, không tự đóng Revit, không tự push Git ngoài yêu cầu rõ của anh.
+- [ ] Báo cáo (Markdown hoặc PDF) đã được **soi bằng mắt từng trang**, phân tách rạch ròi bằng chứng **Offline** vs **Live Revit**, có đủ số liệu readback, bản vẽ từ Solid thật, `SHA-256` và hình ảnh đối chứng.
