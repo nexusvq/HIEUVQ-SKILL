@@ -2,7 +2,7 @@
 trigger: model_decision
 description: >-
   Quy tắc bất biến khi phát triển, sửa lỗi hoặc review Revit API C# (.NET 8, WPF, Revit 2025),
-  bao gồm Transaction, UnitUtils, Modeless ExternalEvent, chọn parameter động, hiệu năng UI và hoàn thiện tổng quát.
+  bao gồm Transaction, UnitUtils, Modeless ExternalEvent, chọn parameter động, hiệu năng UI và hình học cốt thép.
 ---
 
 # Quy Tắc Bất Biến Revit API & WPF Modeless (Shared Rule)
@@ -48,6 +48,10 @@ description: >-
 - Luôn rà các biến thể: loadable vs System Family, Family không có `FamilyType`, nested Family, host/work-plane placement, Adaptive origin/transform, Revit Group, shared parameter.
 - **Hoàn thiện tổng quát:** Mọi lỗi phải tìm nguyên nhân gốc, biến thành kiểm thử hồi quy, rà các nhánh lân cận và đối chiếu chính ca lỗi với ca đang chạy tốt. Không nới dung sai, bỏ mặt/đỉnh, tăng budget vô hạn hay fallback âm thầm để ép ra Solid.
 - Phân biệt rõ bằng chứng **unit/fixture/build** với **Revit runtime/readback**.
+
+- **Chuyển lệch móc đai tại cung uốn:** Khi hai móc đai kín cần tách để tránh trùng tim, bắt đầu và kết thúc chuyển mặt phẳng ở các cung uốn có sẵn. Đoạn thân giữa hai cung chạy thẳng, liền và tiếp tuyến với các cung. Giữ móc sát thân; chỉ chọn độ lệch đủ theo quy cách và đường kính thanh. Kiểm tra hình học Revit ở góc nhìn dọc thanh, đối chiếu bán kính uốn, chiều dài đuôi móc và lớp bảo vệ.
+- **Bố trí cốt thép theo đúng lớp BTBV của Solid thực tế & bước thép tròn chẵn (quy tắc mặc định):** Khi dựng cốt thép 3D trong Revit, lấy hình dạng (topology), đường kính, bước rải và quy cách uốn/móc từ hồ sơ CAD, nhưng **luôn kéo dài và khống chế biên thanh thép theo đúng khai báo lớp bê tông bảo vệ (BTBV) thực tế trên Solid của host** (không mặc định ép chiều dài thanh phải khớp số chiều dài tĩnh trên CAD, vì CAD có thể thụt thừa hoặc vẽ sai). **Về bước rải:** mọi khoảng bên trong bắt buộc rải **đúng bước thép tròn chẵn theo thiết kế** (VD `100`, `150`, `200`, `500`, `600 mm` đo đúng phương thực, không tự ý chia đều thành bước lẻ); khi chiều dài vùng rải không chia hết cho bước thép, **dồn phần dư vào khoảng cuối cùng gần thanh biên** (giữ thanh biên đúng BTBV, tránh cấn nếu dư quá nhỏ). Với thép móc liên kết hai lớp (C-link / đai móc), đặt đúng mặt phẳng và tâm cung móc để **hai đầu móc ôm tiếp xúc khít cặp thanh thiết kế** (không lơ lửng lệch pha), rải đúng bước tròn 3D và né va chạm các thanh vuông góc lân cận; đối chiếu minh bạch chênh lệch chiều dài/số lượng/khối lượng với CAD sau khi dựng.
+- **Ghim (`Pin`) cốt thép sau khi bố trí:** Mọi thanh hoặc bộ cốt thép (`Rebar` / `RebarInSystem`, cả native lẫn free-form) vừa được tạo mới hoặc chỉnh vị trí đều phải gán `Pinned = true` ngay sau khi hoàn tất đặt/kiểm tra vị trí, để tránh click nhầm kéo lệch thanh thép trong Revit. Khi cần cập nhật lại thanh đã ghim, tạm bỏ ghim (`Pinned = false`) trong `Transaction` rồi ghim lại (`Pinned = true`) sau khi hoàn tất, trừ khi anh yêu cầu giữ mở ghim.
 
 ## 6. Hiệu năng nhập liệu & Cập nhật UI
 

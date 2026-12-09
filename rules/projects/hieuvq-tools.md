@@ -14,6 +14,7 @@
 - **Các project chính trong solution (`HIEUVQ.Tools.slnx`):**
   `HIEUVQ.KetCauPhanTren`, `HIEUVQ.KetCauPhanDuoi`, `HIEUVQ.BmcLopPhu`, `HIEUVQ.TaoDamNgang`, `HIEUVQ.TuongChan`, `HIEUVQ.RaiGoLanCan`, `HIEUVQ.RaiDamNgangSPT`, `HIEUVQ.RaiVanKhuonSPT`, `HIEUVQ.DatDamAdaptive`, `HIEUVQ.DimensionTools`, `HIEUVQ.CadCoordinates`, `HIEUVQ.BaoMatFamily`, `Shared`.
 - **Thư mục bảo vệ tuyệt đối:** Không sửa, đổi tên, di chuyển hay xóa bất kỳ gì trong `D:\HIEUVQ.Tools\LUU TRU` hoặc mọi thư mục backup `LUU TRU`.
+- **Bộ cài tạm cho máy khác (chốt 2026-12-03):** Mọi file cài tạm (MSI, hướng dẫn, script đóng gói tạm) xuất tập trung vào một thư mục riêng ngoài repo Git tại `D:\HIEUVQ.Tools\BO_CAI_TAM\` (file `.msi` để trong `D:\HIEUVQ.Tools\BO_CAI_TAM\MSI\`), **tuyệt đối không commit/push lên Git `HIEUVQ.Tools`**. Bộ cài chính thức cho toàn bộ add-ins sẽ tính riêng sau.
 
 ## 2. Quy ước bắt buộc đầu & cuối mỗi lượt làm việc
 

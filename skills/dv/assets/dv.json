@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "dv",
+  "name": "DV",
+  "detailTitle": "01. BẢNG KHỐI LƯỢNG CỐT THÉP",
+  "summaryTitle": "02. TỔNG HỢP KHỐI LƯỢNG CỐT THÉP",
+  "summaryGroupHeading": "TÊN CẤU KIỆN",
+  "totalHeading": "TỔNG KHỐI LƯỢNG (KG)",
+  "drafting": {"columns":3,"direction":"Down","tagAlignment":"Left","profileColor":"#FF0000","straightenRoutes":true,"compactAnnotations":true},
+  "detailColumns": [
+    {"field":"Mark","heading":"Số hiệu thép","widthMm":21},
+    {"field":"Diameter","heading":"ĐƯỜNG KÍNH (MM)","widthMm":21},
+    {"field":"Radius","heading":"BÁN KÍNH UỐN (MM)","widthMm":19},
+    {"field":"Quantity","heading":"SỐ LƯỢNG","widthMm":15},
+    {"field":"AverageLength","heading":"CHIỀU DÀI 1 THANH (MM)","widthMm":24},
+    {"field":"LapCount","heading":"SỐ MỐI NỐI","widthMm":16},
+    {"field":"LapLength","heading":"CHIỀU DÀI MỐI NỐI (MM)","widthMm":17},
+    {"field":"TotalLength","heading":"TỔNG CHIỀU DÀI (M)","widthMm":21},
+    {"field":"UnitMass","heading":"KHỐI LƯỢNG ĐƠN VỊ (KG/M)","widthMm":25},
+    {"field":"TotalMass","heading":"TỔNG KHỐI LƯỢNG (KG)","widthMm":26},
+    {"field":"Notes","heading":"GHI CHÚ","widthMm":30}
+  ],
+  "diameterBands": [
+    {"heading":"D ≤ 10 (KG)","upperInclusiveMm":10},
+    {"heading":"10 < D ≤ 18 (KG)","upperInclusiveMm":18},
+    {"heading":"D > 18 (KG)","upperInclusiveMm":null}
+  ]
+}

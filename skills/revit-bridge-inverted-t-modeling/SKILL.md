@@ -1,13 +1,13 @@
 ---
 name: revit-bridge-inverted-t-modeling
 description: >-
-  Chuyên về dựng mô hình BIM 3D cầu xiên dầm T ngược BTCT DƯL (1 nhịp hoặc nhiều nhịp liên tục,
-  góc xiên bất kỳ, dốc ngang biến thiên mố-trụ) trong Revit 2025 bằng Loadable Family (cấm DirectShape)
-  qua pyRevit Agent: hiệu chỉnh mố MO CAU - LBH, dầm ngang đầu nhịp chữ U liền khối, bản mặt cầu cắt hốc
-  khe co giãn, tấm đan khe cắt xiên song song, lớp phủ & lề bộ hành liền mạch qua trụ, khe co giãn 50mm +
-  vữa khe co giãn chữ L xuống tới đỉnh dầm, bản quá độ, BTL và bố trí cọc khoan nhồi COC1 kèm QC 3D.
-  Dùng khi anh yêu cầu dựng kết cấu phần trên/phần dưới cầu dầm T ngược xiên, sửa mố/dầm ngang/tấm đan khe/
-  khe co giãn/vữa khe co giãn/bản quá độ/cọc hoặc nhân bản quy trình sang một dự án cầu mới.
+  Chuyên về dựng và đối chiếu mô hình BIM 3D cầu xiên (1 nhịp hoặc nhiều nhịp liên tục, góc xiên bất kỳ,
+  dốc ngang/dọc biến thiên) trong Revit 2025 bằng Loadable Family (cấm DirectShape) qua pyRevit Agent:
+  hiệu chỉnh mố, tường cánh, lề bộ hành nhiều lớp, gờ lan can, khe co giãn và chốt neo dầm theo hồ sơ CAD;
+  dầm ngang đầu nhịp chữ U liền khối, bản mặt cầu cắt hốc khe co giãn, tấm đan khe cắt xiên song song,
+  lớp phủ liền mạch qua trụ, vữa khe co giãn chữ L xuống tới đỉnh dầm, bản quá độ, BTL và cọc khoan nhồi COC1 kèm QC 3D.
+  Dùng khi anh yêu cầu dựng hoặc hiệu chỉnh kết cấu phần trên/phần dưới cầu xiên, đối chiếu mố/tường cánh/LBH/chốt neo dầm,
+  sửa dầm ngang/tấm đan khe/khe co giãn/bản quá độ/cọc hoặc nhân bản quy trình sang một dự án cầu mới.
 ---
 
 # Kỹ Năng Dựng Mô Hình Cầu Xiên Dầm T Ngược (`Revit 2025 + pyRevit Agent`)
@@ -21,8 +21,9 @@ description: >-
 
 1. **Tuyệt đối cấm `DirectShape`:** Mọi cấu kiện tạo mới đều là **Loadable Family** (`Metric Generic Model.rft`, tạo bằng `FreeFormElement` / `CreateBlendGeometry` / `BooleanOperationsUtils` từ bộ nhớ rồi `fdoc.LoadFamily(...)`).
 2. **Đo thực tế trước khi dựng — không đoán dấu góc xiên:** Luôn chạy 1 script `--mode=dry_run` để đọc trực tiếp tọa độ gốc `O_bridge`, vector trục dọc `u_long`, trục ngang `u_perp`, hệ số xiên `k_skew` (có thể âm hoặc dương tùy hướng xiên cầu!), cao độ đỉnh dầm tại mố & trụ, và vị trí lỗ D42 thực trên dầm chủ.
-3. **Không xóa phần tử cầu template cũ ở tọa độ xa:** Chỉ dựng ở tọa độ cầu đang làm; phần loại trừ khỏi bảng khối lượng do `revit-bridge-qto-formwork` xử lý bằng bộ lọc tọa độ.
-4. **Không tự lưu `.rvt` hay đóng/mở Revit** ngoài phạm vi anh cho phép.
+3. **Chốt bảng nguồn & không mặc định đối xứng/góc vát cố định:** Trước khi lấy kích thước cho mố, tường cánh, LBH hoặc chốt neo dầm, đọc [đối chiếu mố, tường cánh, LBH và chốt neo dầm](references/abutment-lbh-anchor-reconciliation.md) để chốt đúng bản CAD, mốc cao độ bệ/thân và đúng tài liệu Revit đang mở; chuyển mọi giả định đối xứng hai bên hoặc giữ cứng một góc vát sang điều kiện phù hợp với hồ sơ thực tế.
+4. **Không xóa phần tử cầu template cũ ở tọa độ xa:** Chỉ dựng ở tọa độ cầu đang làm; phần loại trừ khỏi bảng khối lượng do `revit-bridge-qto-formwork` xử lý bằng bộ lọc tọa độ.
+5. **Không tự lưu `.rvt` hay đóng/mở Revit** ngoài phạm vi anh cho phép.
 
 ---
 
@@ -38,11 +39,12 @@ description: >-
 
 ## 3. Quy trình dựng chuẩn theo từng nhóm cấu kiện
 
-### Bước 1 — Hiệu chỉnh tham số mố `MO CAU - LBH`
-Khi kiểm tra 2 mố đầu cầu, luôn sửa đủ 3 điểm:
-1. **Lỗi lệch chiều rộng lề bộ hành 2 bên (nhân đôi `cos(skew)`):** Kiểm tra `B_LBH1`, `B_LBH_L`, `B_LBH_R` → đặt **`B_LBH1 = B_LBH_L = B_LBH_R`** theo kích thước dọc xiên chuẩn để 2 bên đối xứng hoàn toàn.
-2. **Cao độ lề bộ hành mố:** Chỉnh **`H_LBH_L = H_LBH_R`** sao cho mặt lề bộ hành phần mố bằng đúng cao độ phần nhịp.
-3. **Hạ đỉnh 4 tường cánh:** Chỉnh **`H1_CANH_L = H1_CANH_R`** hạ đỉnh tường cánh xuống đúng **cao độ đáy gờ lan can** để gác nguyên bộ gờ lan can + bó vỉa + gờ đỡ giống hệt phần nhịp (tuyệt đối không dùng tường cánh thay gờ lan can).
+### Bước 1 — Hiệu chỉnh mố, tường cánh & chốt neo dầm
+Trước khi sửa tham số mố hoặc tường cánh, đối chiếu nguồn CAD–RVT theo [references/abutment-lbh-anchor-reconciliation.md](references/abutment-lbh-anchor-reconciliation.md), rồi kiểm tra đủ các điểm sau theo đúng hồ sơ:
+1. **Chiều rộng lề bộ hành 2 bên (tránh lỗi nhân đôi `cos(skew)`):** Với mặt cắt ngang **đối xứng** trên `MO CAU - LBH`, kiểm tra `B_LBH1`, `B_LBH_L`, `B_LBH_R` → đặt **`B_LBH1 = B_LBH_L = B_LBH_R`** theo kích thước dọc xiên chuẩn; nếu mặt cắt **bất đối xứng** (VD cầu đôi một bên xe chạy – một bên LBH), khai báo độc lập từng phía theo mặt bằng và mặt cắt CAD.
+2. **Cao độ lề bộ hành mố:** Điều chỉnh **`H_LBH_L` / `H_LBH_R`** theo từng phía (bằng nhau khi đối xứng, tách riêng khi có độ dốc ngang/cấu tạo khác nhau) sao cho mặt hoàn thiện phần mố liên tục với phần nhịp qua khe co giãn.
+3. **Đỉnh và hình học từng tường cánh:** Hạ đỉnh tường cánh (`H1_CANH_L`, `H1_CANH_R` hoặc đỉnh tường cánh rời) xuống đúng mặt kê đáy gờ lan can/lớp cấu tạo theo mặt cắt CAD tương ứng (tuyệt đối không dùng tường cánh thay gờ lan can). Đo riêng từng cánh các mốc mép sau chân cánh ↔ mép bệ mố, cổ đáy, đầu đứng, đoạn vát và độ dốc dọc thực — không ép cứng đối xứng hay một góc vát duy nhất khi trái mốc bệ/hồ sơ.
+4. **Chốt neo dầm (khi thuộc phạm vi mố/trụ):** Phân biệt rõ với neo bản dẫn, xác định loại cố định/di động từ mặt bằng + chi tiết, đối chiếu Solid đầu dầm & cao độ đỉnh mố từng khe và chốt phương án khác CAD với anh trước khi đặt (chi tiết trong [references/abutment-lbh-anchor-reconciliation.md](references/abutment-lbh-anchor-reconciliation.md)).
 
 ### Bước 2 — Dầm chủ & Dầm ngang (`DV_DamNgang_*`)
 - **Dầm chủ `DV-DAMTNGUOC-*`:** Nếu vật liệu đang là `<By Category>`, gán về `BÊ TÔNG DẦM T NGƯỢC` trong Family trước khi dựng phần trên.
@@ -68,7 +70,7 @@ Khi kiểm tra 2 mố đầu cầu, luôn sửa đủ 3 điểm:
 
 ### Bước 5 — Gờ lan can, Bó vỉa + Gờ đỡ, Lề bộ hành & Lan can thép (Nhịp + Mố)
 - **Phần nhịp:** `DV_GoLanCan_*`, `DV_BoVia_GoDo_*`, `DV_VuaLBH_*`, `DV_GachLBH_*` dựng liền mạch 1 khối suốt từ Mố 1 → Mố 2 (0 mạch nối qua trụ).
-- **Phần mố:** Dựng đầy đủ `DV_GoLanCan_Mo_*`, `DV_BoVia_GoDo_Mo_*`, `DV_TamDanLBH_Mo_*`, `DV_VuaLBH_Mo_*`, `DV_GachLBH_Mo_*` có mặt cắt và cao độ khớp 100% với phần nhịp, gác lên đỉnh tường cánh đã hạ.
+- **Phần mố:** Khi mặt cắt hồ sơ giống phần nhịp, dựng `DV_GoLanCan_Mo_*`, `DV_BoVia_GoDo_Mo_*`, `DV_TamDanLBH_Mo_*`, `DV_VuaLBH_Mo_*`, `DV_GachLBH_Mo_*` khớp cao độ với phần nhịp trên đỉnh tường cánh đã hạ. Khi mặt cắt **tường đỉnh** khác **sau tường đỉnh** (VD có lớp đá dăm đệm, bó vỉa đúc sẵn kèm móng và nền đắp, hoặc có tấm trượt/thép chụp khe co giãn), tách phạm vi tại lưng tường đỉnh, phân lớp đúng vật liệu và áp dụng quy trình trong [references/abutment-lbh-anchor-reconciliation.md](references/abutment-lbh-anchor-reconciliation.md).
 - **Tấm đan lề bộ hành (`DV_TamDanLBH_*`):** Chia thành **các tấm rời** (3 dải ngang × nhiều nhịp dọc `~1.0 m`, khe `10 mm`) nằm chung trong 1 Family để lấy chuẩn diện tích ván khuôn đúc sẵn.
 - **Lan can thép Adaptive:** Rải liên tục đều khoang từ Mố 1 → Mố 2 (không ngắt quãng trên trụ) + 4 đoạn trên tường cánh mố tại đúng cao độ đỉnh gờ lan can. Chú ý đảo thứ tự 2 điểm đặt `(p1, p2)` ở bên trái so với bên phải để tay vịn quay đúng hướng ra ngoài cầu.
 
@@ -101,6 +103,6 @@ Khi kiểm tra 2 mố đầu cầu, luôn sửa đủ 3 điểm:
 
 ## 5. Checklist QC 3D bắt buộc trước khi bàn giao
 
-- Chạy script `--mode=dry_run` kiểm tra `BooleanOperationsUtils.ExecuteBooleanOperation(s1, s2, Intersect)` = **`0.000000 m³`** cho mọi cặp tiếp giáp trọng yếu (`VuaNhip ↔ BanMatCau / KheCoGian / LopPhu / BoVia / Girders`, `VuaMo ↔ KheCoGian`, `LopPhu ↔ BanMatCau`, `BQD ↔ BTLotBQD`).
-- Kiểm tra bảo toàn tổng thể tích khi cắt `BanMatCau` và tăng chiều dày `VuaKheCoGian_Nhip` (`ΔV_BMC + ΔV_VuaNhip == 0.00 m³`).
-- Xác nhận cao độ thực của 4 đỉnh tường cánh, mặt lề bộ hành, lan can thép, đáy/đỉnh cọc `COC1` đều đúng tới `±1 mm`.
+- Chạy script `--mode=dry_run` kiểm tra `BooleanOperationsUtils.ExecuteBooleanOperation(s1, s2, Intersect)` = **`0.000000 m³`** cho mọi cặp tiếp giáp trọng yếu (`VuaNhip ↔ BanMatCau / KheCoGian / LopPhu / BoVia / Girders`, `VuaMo ↔ KheCoGian`, `LopPhu ↔ BanMatCau`, `BQD ↔ BTLotBQD`, cùng toàn bộ cặp tường cánh / gờ / LBH / thép chụp / chốt neo dầm theo [references/abutment-lbh-anchor-reconciliation.md](references/abutment-lbh-anchor-reconciliation.md), phân biệt rõ vùng ngàm thiết kế với cấn ngoài ý đồ).
+- Kiểm tra thứ tự `JoinGeometry`, `InstanceVoidCut` cục bộ (không sửa family nhịp dùng chung khi chỉ cần cắt đầu khe/phần thừa cục bộ) và bảo toàn tổng thể tích khi cắt `BanMatCau` và tăng chiều dày `VuaKheCoGian_Nhip` (`ΔV_BMC + ΔV_VuaNhip == 0.00 m³`).
+- Xác nhận cao độ thực của đỉnh/chân từng tường cánh, mặt lề bộ hành, cao độ hoàn thiện qua khe mố–nhịp, lan can thép, đáy/đỉnh cọc `COC1` và cao độ đỉnh mố tại từng khe chốt neo dầm đều đúng tới `±1 mm`.

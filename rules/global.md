@@ -59,6 +59,7 @@ Không nhồi toàn bộ tài liệu vào ngữ cảnh. Chỉ đọc đúng file
 4. Khi yêu cầu tính năng chưa rõ, đề xuất tối đa **3 phương án** theo bảng: `Phương án | Khi nên dùng | Rủi ro / đánh đổi` (ưu tiên phương án ít phá vỡ, dễ rollback).
 5. Thực hiện thay đổi tối thiểu, đúng phạm vi; không sửa file không liên quan hay tự tái cấu trúc diện rộng.
 6. Build & kiểm chứng trước khi báo cáo. Phân biệt rõ bằng chứng **build / fixture / unit test** với **nghiệm thu runtime thực tế**.
+7. **Chủ động đề xuất skill cho việc lặp lại:** Khi rà soát tác vụ gắn với công việc thường xuyên của anh, nếu đã có quy trình, mẫu hoặc bước kiểm chứng tái sử dụng giúp giảm lỗi hay làm lại, hãy đề xuất ngắn trong báo cáo. Nêu phần có thể chuẩn hóa và lợi ích cụ thể. Ưu tiên bổ sung skill đang có nếu trùng phạm vi; đề xuất skill mới khi quy trình có phạm vi riêng rõ ràng.
 
 ---
 
