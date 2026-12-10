@@ -3,10 +3,10 @@ name: revit-addin-acceptance-testing
 description: >-
   Nguyên lý và quy trình kiểm thử, nghiệm thu tự động đa tầng (Offline 360°/Unit + Render UI DPI thật +
   Staging DLL cô lập + Live Revit đa dự án phủ 100% tùy chọn popup, xóa sạch dữ liệu cũ, tự truy sửa triệt để lỗi hệ thống +
-  Đối chứng hình học 3D, bảo toàn ID/Tag/DIM & Xuất báo cáo PDF hoàn chỉnh kiểm mắt từng trang)
+  Đối chứng hình học 3D, bảo toàn ID/Tag/DIM & Xuất báo cáo PDF trực quan bằng ảnh cửa sổ Add-in sống trong Revit kèm khoanh đánh số ①..⑥ theo tọa độ control thật, tự kiểm 0 chồng lấn nhãn và soi mắt từng trang)
   áp dụng tổng quát cho mọi add-in Revit 2025 (.NET 8, WPF, x64). Dùng khi cần kiểm thử toàn diện,
   nghiệm thu tính năng mới, chạy ma trận phủ 100% tùy chọn popup trên đa mô hình, kiểm tra hồi quy
-  hoặc xuất báo cáo nghiệm thu PDF/Markdown trực quan kèm hình ảnh.
+  hoặc xuất báo cáo nghiệm thu PDF/Markdown trực quan kèm hình ảnh giao diện thật.
 ---
 
 # Nguyên Lý & Quy Trình Kiểm Thử Nghiệm Thu Tự Động Revit Add-in (Tổng Quát)
@@ -46,10 +46,10 @@ description: >-
      3. **Chế độ bàn giao đa kịch bản (khi anh yêu cầu mỗi dự án 1 khai báo khác nhau):** giữ mỗi tab đang mở ở đúng 1 cấu hình hợp lệ khác nhau đã vượt qua `0E/0W` (ghi sạch sau khi xóa trắng dữ liệu cũ), và **BẮT BUỘC liệt kê bảng trạng thái thực tế của từng tab ngay trong báo cáo** (tên cầu, cấu hình đang giữ, số viên, số Family, thể tích, va chạm) để anh soi trực tiếp không nhầm lẫn.
      4. **Không tự lưu file `.rvt` gốc** trừ khi anh yêu cầu rõ `(save)` trên bộ file bản sao test. Khi anh yêu cầu lưu toàn bộ file bản sao rồi đóng Revit: lưu ý `pyrevit agent --mode=query` mở sẵn `TransactionGroup` nên Revit chặn `doc.Save()`; hãy lưu từng `documentKey` qua MCP `765T Flow` (`file_save_document`), xác nhận `SAVE_SUCCEEDED`, `modified = false` và kiểm tra timestamp mới trên đĩa rồi mới đóng Revit bằng `CloseMainWindow()`.
 
-5. **Bằng chứng 2 lớp song song (Quantitative Readback + Visual Proof):**
-   - Mọi kết luận ĐẠT đều phải đi kèm:
+5. **Bằng chứng 2 lớp song song (Quantitative Readback + Visual Add-in Proof — CẤM báo cáo chỉ toàn chữ/bảng):**
+   - Mọi kết luận ĐẠT đều phải đi kèm đủ 2 lớp:
      - **Số liệu readback thật từ Revit API:** số phần tử (tạo mới / giữ nguyên `ElementId` tại chỗ / thay thế / xóa theo yêu cầu), tổng thể tích (`m³`), số Family, thể tích giao cắt Boolean 3D (`cm³`, mục tiêu `0.00 cm³`), trạng thái bảo toàn `Tag`/`DIM`/`UniqueId`, trạng thái `SyncState`, kích thước & `SHA-256` của DLL đã kiểm.
-     - **Hình ảnh đối chứng trực quan:** ảnh 3D/2D trích xuất từ hình học thật trong Revit + ảnh giao diện WPF thật (`Light`/`Dark`, `125% DPI`), tổng hợp gọn trong 1 báo cáo Markdown (có Carousel + bảng đối chiếu từng model) hoặc PDF khi có nhiều biến thể.
+     - **Hình ảnh giao diện Add-in sống trong Revit (BẮT BUỘC cho báo cáo PDF nghiệm thu):** **cấm xuất báo cáo chỉ toàn chữ, bảng số liệu hoặc sơ đồ SVG thay thế giao diện thật.** Phải chụp trực tiếp cửa sổ Add-in thật (`MainWindow` / popup) ngay trong Revit 2025 ở DPI làm việc (`125% DPI`, cả `Light` và `Dark`) trên dữ liệu Solid thật của **từng dự án**, trích xuất **tọa độ bounding-box thật của từng control WPF** (`TransformToAncestor`, cắt giới hạn theo khung `ScrollViewer`/dock), phủ **khung khoanh đánh số `①..⑥`** trỏ chính xác vào từng ô khai báo (tự kiểm **`0` chồng lấn nhãn**), kèm bảng thao tác tương ứng từng số. Khi có ảnh lỗi anh gửi, **bắt buộc ghép ảnh Trước (ảnh gốc anh chụp) cạnh ảnh Sau (ảnh Add-in sống trên đúng model & cấu hình)** để đối chứng trực diện.
 
 ---
 
@@ -100,21 +100,29 @@ flowchart LR
 3. **Chạy lại cấu hình CHUẨN ĐẸP NHẤT** (đủ 100% phần tử chuẩn, thông số chuẩn mặc định, `0` ô bị tắt thử nghiệm) trên từng model đang mở trong tab test, xác minh lại số lượng & kích thước bao hợp lý, và chụp ảnh trạng thái chuẩn nếu cần.
 4. **Không lưu file `.rvt`** (giữ nguyên file gốc trên đĩa).
 
-### Giai đoạn 5 — Báo cáo Nghiệm thu Trực quan (PDF / Markdown) & Chuyển giao Build chính thức
-1. **Khi nghiệm thu đa dự án / ma trận popup đầy đủ — Xuất 1 file PDF hoàn chỉnh đạt chuẩn kỹ thuật:**
-   - **Trang 1 (Executive Dashboard):** Tổng hợp toàn bộ dự án, tổng biến thể QA, tổng viên 3D, `Error/Warning`, tổng lượt ghi thật, tỷ lệ giữ `ElementId`/Tag, thông tin DLL (`Staging` vs `Canonical`, kiến trúc `x64`, `SHA-256`).
-   - **Trang 2 (Lỗi gốc rễ đã tự phát hiện & sửa triệt để):** Bảng nguyên nhân gốc → giải pháp tổng quát → kết quả đo Trước/Sau kèm sơ đồ kỹ thuật SVG.
-   - **Trang 3–4 (Hướng dẫn từng bước + UI thật + Ma trận phủ 100% Popup):** Các bước khai báo đầy đủ, ảnh chụp giao diện WPF thật ở **`125% DPI` (Sáng & Tối)**, và bảng chứng minh đã duyệt 100% tùy chọn trong popup UI.
-   - **Các trang chi tiết dự án (BẮT BUỘC đúng 1 trang / 1 dự án, không tràn trang lỡ cỡ):**
-     - Bản vẽ kỹ thuật SVG (mặt cắt / mặt đứng / biên dạng đặc thù) **vẽ trực tiếp từ tọa độ Solid thật trích xuất trong Revit** (không dùng hình minh họa chung chung).
-     - Bảng đầy đủ từng biến thể QA, bảng ma trận gom/dung sai, nhật ký các lượt ghi sống (`Create/Update`, giữ `ElementId`, `Tag`, `Tab 4 Synced`) và danh sách Family thực tế đang hiện trên tab Revit.
-   - **Tự kiểm mắt từng trang PDF trước khi bàn giao:** mở đọc/soi trực tiếp toàn bộ số trang PDF để xác nhận `0` tràn trang mồ côi, `0` chữ đè nhau trong SVG, `0` cắt bảng/vỡ layout.
+### Giai đoạn 5 — Báo cáo Nghiệm thu Trực quan bằng Ảnh Add-in Sống (PDF / Markdown) & Chuyển giao Build chính thức
+1. **Khi nghiệm thu đa dự án / ma trận popup đầy đủ — Xuất 1 file PDF trực quan hoàn chỉnh (CẤM chỉ dùng chữ/bảng/SVG thay thế giao diện thật):**
+   - **Trang 1 (Cover & Executive Dashboard):** Tổng hợp KPI toàn dự án (biến thể QA, tổng viên 3D, `Error/Warning`, số lượt ghi thật, tỷ lệ giữ `ElementId`/Tag), danh mục tra cứu nhanh các chương dự án, quy tắc thao tác và thông tin DLL (`Staging` / `Canonical`, kiến trúc `x64`, `SHA-256`).
+   - **Trang 2 (Bản đồ Giao diện Add-in & Quy trình chuẩn):** Ảnh chụp `MainWindow` thật full-frame có **6–8 mốc đánh số `①→⑧`** khoanh theo tọa độ control thật vào từng khu vực làm việc chính + bảng giải thích từng bước.
+   - **Trang 3–4 (Đối chứng Trước/Sau bằng ảnh thật & Bảng lỗi gốc rễ hệ thống):**
+     - Nếu anh có gửi ảnh lỗi: đặt **ảnh gốc anh chụp (Trước)** cạnh **ảnh chụp sống cửa sổ Add-in đã sửa (Sau)** trên đúng model, cùng theme và cùng bộ thông số để chứng minh trực diện kèm bảng so sánh số đo.
+     - Bảng tổng hợp mọi lỗi gốc rễ đã tự phát hiện & sửa triệt để toàn hệ thống (`Nguyên nhân gốc` → `Giải pháp phổ quát, 0 vá theo model` → `Kết quả đo Trước → Sau`).
+   - **Các chương chi tiết từng dự án (BẮT BUỘC có ảnh Add-in sống cho ĐỦ 100% dự án, 1–3 trang/dự án theo kịch bản):**
+     - **Nửa trên mỗi trang:** Ảnh chụp sống cửa sổ Add-in thật trong Revit 2025 (`125% DPI`) đang nạp dữ liệu hình học thật của chính dự án đó (hiện rõ tab khai báo, từng dropdown/checkbox/ô số, vùng vẽ CAD 2D/Mặt cắt/Mặt bằng/Mặt đứng, Bảng kết quả QA sống hoặc thẻ Tab quản lý khai báo), phủ **khung khoanh đánh số `①..⑥`** xuất từ tọa độ control thật (`TransformToAncestor`, cắt viền hộp danh sách dài đúng đáy `ScrollViewer`/dock).
+     - **Nửa dưới mỗi trang:** Bảng thao tác từng bước khớp chính xác số `①..⑥` (`Vị trí trên cửa sổ` | `Giá trị / Thao tác khai báo` | `Ý nghĩa kỹ thuật & Kiểm chứng thực tế`) + dải tóm tắt số liệu readback thật từ Revit 2025 (`viên`, `Family`, `m³`, `cm³` va chạm, giữ `ElementId`/Tag).
+   - **Các trang tổng kết cuối (Dark Theme + Heatmap 100% Popup + Chứng chỉ DLL):**
+     - Ảnh chụp sống giao diện **Nền Tối (`Dark Theme`)** (xác nhận đổi Sáng ↔ Tối đồng bộ, không kẹt màu) kèm hướng dẫn quản lý khai báo cũ / cập nhật giữ ID & `Ctrl+Z`.
+     - **Ma trận Heatmap phủ 100% tùy chọn Popup × toàn bộ dự án** sinh trực tiếp từ JSON kết quả chạy thật + bảng xác nhận phạm vi điều khiển UI đã phủ.
+     - **Bảng tổng hợp 100% dự án** + **Chứng chỉ Build/Nạp DLL** (`SHA-256`, `0W/0E`, `RevitAPI_Copied = False`, trạng thái lưu file bản sao & repo Git).
+   - **Tự kiểm 2 tầng BẮT BUỘC trước khi bàn giao PDF (Tự động + Soi mắt 100% trang):**
+     1. **Kiểm toán hình học nhãn chú thích tự động:** tính bounding-box của toàn bộ vòng tròn số + nhãn pill `①..⑥` trên mọi khung ảnh để xác nhận **`0` va chạm chồng nhãn**, **`0` khung khoanh vượt biên ảnh / tràn xuống thanh footer** và **`0` nhãn che mất số liệu/tiêu đề quan trọng**; nếu phát hiện chồng lấn phải chỉnh vị trí (`tl`/`tr`/`bl`/`br`/`t`/`b`/`l`/`r` hoặc dịch nhẹ `dy`) rồi xuất lại.
+     2. **Soi mắt trực tiếp 100% số trang PDF sau lần build cuối:** mở đọc ảnh render từng trang để xác nhận `0` tràn trang mồ côi, `0` lỗi font/ngắt dòng hỏng mã định danh, `0` cắt bảng hay vỡ layout.
 2. **Ghi chú rõ trạng thái hiện tại của các model đang mở** (đã khôi phục chuẩn 100%, hay giữ mỗi dự án 1 khai báo đại diện khác nhau theo yêu cầu của anh) và chỉ rõ đã lưu file hay giữ nguyên chưa lưu.
 3. Phân tách rõ bước tiếp theo: khi anh duyệt kết quả và đóng Revit (hoặc yêu cầu lưu & đóng Revit) → chuyển sang quy trình `revit-addin-delivery` để kiểm nhả khóa `ReadWrite`, build/nạp DLL canonical (`Debug`/`Release`), đối chiếu `SHA-256`, cập nhật `CHANGELOG.MD` và chỉ commit/push khi anh yêu cầu.
 
 ---
 
-## 3. Checklist 12 Điểm Tự Kiểm Trước Khi Báo Cáo
+## 3. Checklist 13 Điểm Tự Kiểm Trước Khi Báo Cáo
 
 - [ ] Đã xác nhận danh sách PID/tài liệu đang mở và **tuyệt đối không chạm** tab dự án làm việc của anh.
 - [ ] Đã chạy và vượt qua 100% bộ test Offline (logic, phổ tham số, luật an toàn) trước khi kết luận.
@@ -127,4 +135,5 @@ flowchart LR
 - [ ] Mọi ca lỗi / biến thể phá hoại đã được chụp vào báo cáo và **`RollBack` / dọn sạch** khỏi model.
 - [ ] Toàn bộ model đang mở ở tab test đã ở trạng thái bàn giao sạch rõ ràng (chuẩn đẹp nhất hoặc mỗi cầu 1 cấu hình đại diện theo yêu cầu và đã liệt kê rõ từng tab trong báo cáo).
 - [ ] Không tự lưu đè `.rvt` gốc, không tự đóng Revit, không tự push Git ngoài yêu cầu rõ của anh.
-- [ ] Báo cáo (Markdown hoặc PDF) đã được **soi bằng mắt từng trang**, phân tách rạch ròi bằng chứng **Offline** vs **Live Revit**, có đủ số liệu readback, bản vẽ từ Solid thật, `SHA-256` và hình ảnh đối chứng.
+- [ ] Báo cáo PDF nghiệm thu có **ảnh chụp sống cửa sổ Add-in trong Revit 2025 cho đủ từng dự án** (kèm đối chứng ảnh Trước/Sau nếu anh gửi ảnh lỗi; cấm báo cáo chỉ toàn chữ/bảng/SVG thay thế), phủ **khung khoanh đánh số `①..⑥` theo tọa độ control thật** và đã chạy **kiểm tra hình học `0` chồng lấn nhãn / `0` tràn khung**.
+- [ ] Đã **soi mắt trực tiếp 100% số trang PDF** sau lần xuất cuối, phân tách rạch ròi bằng chứng **Offline** vs **Live Revit**, có đủ số liệu readback, `SHA-256` và trạng thái bàn giao từng tab.
