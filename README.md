@@ -113,7 +113,7 @@ Lệnh `setup.ps1` tự động thực hiện:
 ## 4. Lệnh vận hành hằng ngày
 
 ```powershell
-# Kéo bản mới nhất từ GitHub và cập nhật liên kết (dùng khi mới mở máy / đổi máy)
+# Kéo bản mới nhất từ GitHub, cập nhật liên kết & tự nâng cấp add-in DV nếu có bản mới (khi Revit đang đóng)
 powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.hieuvq-skill\scripts\sync.ps1" -Mode pull
 
 # Kiểm tra trạng thái Git, liên kết HardLink/Junction, dung lượng rule & quét secret

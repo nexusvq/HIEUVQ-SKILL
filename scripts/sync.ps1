@@ -13,7 +13,8 @@ param(
     [ValidateSet('status', 'link', 'pull', 'push', 'doctor')]
     [string]$Mode = 'status',
     [string]$Message = '',
-    [switch]$WhatIf
+    [switch]$WhatIf,
+    [switch]$SkipRevitAddins
 )
 
 $ErrorActionPreference = 'Stop'
@@ -279,6 +280,120 @@ function Ensure-AntigravitySkillsJson {
     Write-Host "  [UPDATED] Antigravity skills.json -> registered absolute path ($declaredPath)" -ForegroundColor Cyan
 }
 
+function Get-DvSyncState {
+    $installScript = Join-Path $SkillsDir 'dv\scripts\install-dv.ps1'
+    $assetDir      = Join-Path $SkillsDir 'dv\assets'
+    if (-not (Test-Path -LiteralPath $installScript) -or -not (Test-Path -LiteralPath $assetDir)) {
+        return [PSCustomObject]@{ Status = 'NoPackage'; Message = 'Khong co goi skills/dv'; Script = $null; Dll = $null }
+    }
+    $revitExe = Join-Path $env:ProgramW6432 'Autodesk\Revit 2025\Revit.exe'
+    if (-not (Test-Path -LiteralPath $revitExe)) {
+        return [PSCustomObject]@{ Status = 'NoRevit'; Message = 'May chua cai Autodesk Revit 2025'; Script = $installScript; Dll = $null }
+    }
+
+    $addinDir    = Join-Path $env:APPDATA 'Autodesk\Revit\Addins\2025'
+    $manifest    = Join-Path $addinDir 'HIEUVQ.RebarDetails.addin'
+    $addinId     = 'ADA632C9-4AFE-4219-B900-8C2EEF2AA4FA'
+    $dll         = Join-Path $env:LOCALAPPDATA 'RebarShape\2025\HIEUVQ.RebarDetails.dll'
+    $needsUpdate = $false
+
+    if (Test-Path -LiteralPath $manifest) {
+        try {
+            $reg = ([xml](Get-Content -Raw -LiteralPath $manifest)).RevitAddIns.AddIn
+            if ($reg.AddInId -ne $addinId -or $reg.FullClassName -ne 'HIEUVQ.RebarDetails.App') {
+                return [PSCustomObject]@{ Status = 'ManifestConflict'; Message = 'Manifest HIEUVQ.RebarDetails.addin thuoc cong cu khac'; Script = $installScript; Dll = $null }
+            }
+            $dll = [string]$reg.Assembly
+            $isFull = ($dll -match '^[A-Za-z]:[\\/]' -or $dll -match '^\\\\[^\\]+\\[^\\]+')
+            if (-not $isFull -or [IO.Path]::GetFileName($dll) -ne 'HIEUVQ.RebarDetails.dll') {
+                return [PSCustomObject]@{ Status = 'ManifestConflict'; Message = "Duong dan DLL trong manifest khong hop le: $dll"; Script = $installScript; Dll = $dll }
+            }
+        } catch {
+            return [PSCustomObject]@{ Status = 'ManifestConflict'; Message = "Khong doc duoc manifest: $($_.Exception.Message)"; Script = $installScript; Dll = $null }
+        }
+    } else {
+        $needsUpdate = $true
+    }
+
+    $binDir      = Split-Path -Parent $dll
+    $familyDir   = Join-Path $env:LOCALAPPDATA 'NexusTool\RebarDetails\Templates'
+    $templateDir = Join-Path $env:LOCALAPPDATA 'NexusTool\RebarDetails\QuantityTemplates'
+    $pairs = @(
+        @{ Source = 'dv.json';                                Target = Join-Path $templateDir 'dv.json' }
+        @{ Source = 'DV-Shared-Parameters.txt';               Target = Join-Path $templateDir 'DV-Shared-Parameters.txt' }
+        @{ Source = 'families\RebarDetail.rfa';               Target = Join-Path $familyDir 'RebarDetail.rfa' }
+        @{ Source = 'families\RebarDetailTag.rfa';            Target = Join-Path $familyDir 'RebarDetailTag.rfa' }
+        @{ Source = 'tool\HIEUVQ.RebarDetails.dll';           Target = $dll }
+        @{ Source = 'tool\HIEUVQ.RebarDetails.deps.json';     Target = Join-Path $binDir 'HIEUVQ.RebarDetails.deps.json' }
+        @{ Source = 'tool\Resources\CanvasIcons.LICENSE.txt'; Target = Join-Path $binDir 'Resources\CanvasIcons.LICENSE.txt' }
+    )
+
+    $changed = [System.Collections.Generic.List[string]]::new()
+    foreach ($p in $pairs) {
+        $src = Join-Path $assetDir $p.Source
+        if (-not (Test-Path -LiteralPath $src)) { continue }
+        if (-not (Test-Path -LiteralPath $p.Target)) {
+            $needsUpdate = $true
+            $changed.Add($p.Source)
+        } else {
+            $hSrc = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash
+            $hDst = (Get-FileHash -LiteralPath $p.Target -Algorithm SHA256).Hash
+            if ($hSrc -ne $hDst) {
+                $needsUpdate = $true
+                $changed.Add($p.Source)
+            }
+        }
+    }
+
+    $ver = ''
+    if (Test-Path -LiteralPath $dll) {
+        $ver = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($dll).FileVersion
+    }
+
+    if (-not $needsUpdate) {
+        return [PSCustomObject]@{ Status = 'UpToDate'; Message = "v$ver (7/7 SHA-256 khop)"; Script = $installScript; Dll = $dll; Changed = @() }
+    }
+    return [PSCustomObject]@{ Status = 'NeedsUpdate'; Message = "Co $($changed.Count) file thay doi/thieu: $($changed -join ', ')"; Script = $installScript; Dll = $dll; Changed = @($changed) }
+}
+
+function Sync-DvRevitAddin {
+    Write-Host "`n[Revit Add-in: DV Rebar shape]" -ForegroundColor White
+    $state = Get-DvSyncState
+    switch ($state.Status) {
+        'NoPackage' { return }
+        'NoRevit' {
+            Write-Host "  [SKIP] $($state.Message)" -ForegroundColor Gray
+            return
+        }
+        'ManifestConflict' {
+            Write-Host "  [WARN] $($state.Message) -> bo qua tu cap nhat." -ForegroundColor Yellow
+            return
+        }
+        'UpToDate' {
+            Write-Host "  [OK]   DV Rebar shape -> da o ban moi nhat $($state.Message)" -ForegroundColor Green
+            return
+        }
+        'NeedsUpdate' {
+            Write-Host "  [INFO] $($state.Message)" -ForegroundColor Cyan
+            if (-not $WhatIf -and (Get-Process -Name Revit -ErrorAction SilentlyContinue)) {
+                Write-Host "  [WARN] Revit 2025 dang mo -> KHONG ghi de DLL. Hay dong Revit roi chay lai pull hoac install-dv.ps1." -ForegroundColor Yellow
+                return
+            }
+            try {
+                if ($WhatIf) {
+                    & $state.Script -WhatIf
+                } else {
+                    & $state.Script
+                    $newVer = if ($state.Dll -and (Test-Path -LiteralPath $state.Dll)) { [System.Diagnostics.FileVersionInfo]::GetVersionInfo($state.Dll).FileVersion } else { '' }
+                    Write-Host "  [UPDATED] DV Rebar shape -> da tu dong cap nhat ban moi (v$newVer)" -ForegroundColor Green
+                }
+            } catch {
+                Write-Host "  [WARN] Khong the tu dong cap nhat DV: $($_.Exception.Message)" -ForegroundColor Yellow
+            }
+        }
+    }
+}
+
 function Invoke-LinkAll {
     Write-Host "=== Linking HIEUVQ-SKILL -> Antigravity / Codex / Claude Code ===" -ForegroundColor Cyan
 
@@ -391,6 +506,16 @@ function Invoke-Doctor {
         }
     }
 
+    Write-Host "`n[Revit Add-in (DV)]" -ForegroundColor White
+    $dvState = Get-DvSyncState
+    switch ($dvState.Status) {
+        'UpToDate'    { Write-Host "  [OK]   DV Rebar shape: $($dvState.Message)" -ForegroundColor Green }
+        'NoRevit'     { Write-Host "  [INFO] DV Rebar shape: $($dvState.Message)" -ForegroundColor Gray }
+        'NoPackage'   { Write-Host "  [INFO] DV Rebar shape: $($dvState.Message)" -ForegroundColor Gray }
+        'NeedsUpdate' { Write-Host "  [WARN] DV Rebar shape: $($dvState.Message) (chay sync.ps1 -Mode pull khi dong Revit)" -ForegroundColor Yellow }
+        default       { Write-Host "  [WARN] DV Rebar shape: $($dvState.Message)" -ForegroundColor Yellow }
+    }
+
     Write-Host ""
     & (Join-Path $PSScriptRoot 'validate.ps1')
     if ($LASTEXITCODE -ne 0) { $issues++ }
@@ -429,6 +554,9 @@ switch ($Mode) {
         git -C $RepoRoot pull --rebase
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         Invoke-LinkAll
+        if (-not $SkipRevitAddins) {
+            Sync-DvRevitAddin
+        }
         & (Join-Path $PSScriptRoot 'validate.ps1')
     }
     'push' {
