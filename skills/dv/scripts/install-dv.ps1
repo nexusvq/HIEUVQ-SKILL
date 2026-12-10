@@ -1,4 +1,4 @@
-[CmdletBinding(SupportsShouldProcess)]
+﻿[CmdletBinding(SupportsShouldProcess)]
 param()
 
 $ErrorActionPreference = 'Stop'
@@ -20,7 +20,8 @@ if (Test-Path -LiteralPath $manifest) {
         throw 'Manifest hiện có thuộc công cụ khác.'
     }
     $dll = [string]$registration.Assembly
-    if (![IO.Path]::IsPathFullyQualified($dll) -or [IO.Path]::GetFileName($dll) -ne 'HIEUVQ.RebarDetails.dll') {
+    $isFullyQualified = ($dll -match '^[A-Za-z]:[\\/]' -or $dll -match '^\\\\[^\\]+\\[^\\]+')
+    if (!$isFullyQualified -or [IO.Path]::GetFileName($dll) -ne 'HIEUVQ.RebarDetails.dll') {
         throw 'Kiểm tra đường dẫn DLL trong manifest đang cài.'
     }
 }
