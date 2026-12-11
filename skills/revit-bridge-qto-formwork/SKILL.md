@@ -46,6 +46,9 @@ description: >-
 | **Gờ lan can, Bó vỉa & Gờ đỡ** | Mặt đứng chu vi (`\|n.Z\| < 0.65`) | Mặt trên, mặt đáy, mạch nối nội bộ (nếu có) |
 | **Vữa khe co giãn nhịp (`DV_VuaKheCoGian_Nhip_*`)** | Chỉ 2 mặt đứng hở hướng khe co giãn 50 mm | Mặt trên, đáy ngồi lên đỉnh dầm, mặt sau áp bản mặt cầu, 2 đầu bịt kẹp giữa bó vỉa & má bản mặt cầu, bậc áp ray thép |
 | **Vữa khe co giãn mố (`DV_VuaKheCoGian_Mo_*`)** | Mặt đứng hở hướng khe 50 mm + 2 đầu bịt 2 bên | Mặt trên, mặt đáy trên tường đỉnh mố, mặt sau áp tường đỉnh |
+| **Cống tròn BTLT quay ly tâm (`CONG TRON D1500`)** | Toàn bộ mặt khuôn ngoài, đầu loe, vai/rãnh đầu trơn & 2 đầu mút (`24/26` mặt Revolution) | **KHÔNG sơn lòng trụ trong** (tạo hình bằng lực quay ly tâm, không lắp khuôn trong) |
+| **Cống hộp đúc sẵn (`CONG HOP` / `CO TAI`)** | 4 mặt đứng ngoài, 4 mặt đứng trong (kể cả vát góc), 2 mặt đầu/đuôi & mặt đáy bản tai/khớp | Mặt đổ hở trên cùng; **bắt buộc tách riêng** `Bản quá độ` (`DV_BQD_*`) và `BTL` (`DV_BTL_*`) thành Loadable Family độc lập để hiện thành các dòng riêng trên bảng KL (không gộp vào thân cống) |
+| **Tấm đan đúc sẵn (`TAM DAN HT1` / `TAM DAN KT`)** | Toàn bộ mặt cạnh đứng chu vi + mặt đáy (và má trong hốc chữ U / lỗ chờ nếu có) | Chỉ trừ mặt trên hở (đúc phẳng trên bàn đúc) |
 
 ---
 
@@ -89,3 +92,21 @@ Sử dụng đúng 3 Shared Parameter GUID chuẩn dự án:
 5. **Giới hạn Revit 2025 API cần báo minh bạch (KHÔNG vẽ nét Detail Line giả):**
    - Revit 2025 API chưa mở quyền lập trình cho 2 ô **`Grid in headers/footers/spacers`** và **`Outline`** trong tab Appearance (nên nếu bảng mẫu gốc chưa tích sẵn 2 ô này, dòng `TỔNG CỘNG` sẽ chưa có đường kẻ khung dưới).
    - Không vẽ Detail Line giả đè lên Sheet vì sẽ lệch khi đổi số dòng hoặc di chuyển bảng; thay vào đó nhắc anh tích 2 ô trên trong `Appearance → Edit...` (mất 5 giây, có hiệu lực native vĩnh viễn).
+
+---
+
+## 5. Bảng KL Bê tông & Ván khuôn Công thức sống cho Cấu kiện đúc sẵn (`QTO_*`, Schedule `03`)
+
+Khi dự án gồm nhiều đốt/tấm cấu kiện đúc sẵn (Tấm đan, Cống hộp, Cống tròn BTLT) và anh cần tự nhập/sửa tay cột **`SỐ LƯỢNG CẤU KIỆN`** trực tiếp trên bảng Revit để tổng bê tông & ván khuôn tự nhảy (`0.000` sai số, không cần script/add-in):
+
+1. **Nhúng 7 Instance Shared Parameters (`9a220001-7650-4f10-9002-000000000001..07`) trực tiếp vào Loadable Family (`Generic Models`) qua `FamilyManager.AddParameter` + `SetFormula`:**
+   - `QTO_PhanNhom` (`Text`): tên hàng cấu kiện (VD `01. Cống tròn BTLT D1500 L=2.5m`, `02. Bản quá độ (2 bản)`, `03. BTL 100mm`).
+   - `QTO_MacBT` (`Text`): mác bê tông (VD `BT 30MPa`, `BT 15MPa`).
+   - `QTO_SoLuongCK` (`Integer`): số lượng cấu kiện (mặc định `1` hoặc số đốt thực tế — người dùng sửa tay trực tiếp trên bảng!).
+   - `QTO_BT_1CK` (`Number`, `0.001`): thể tích Solid thực 1 cấu kiện (`m³`).
+   - `QTO_VK_1CK` (`Number`, `0.01`): diện tích sơn `VÁN KHUÔN` thực 1 cấu kiện (`m²`, khớp chính xác `GetMaterialArea(False)`/`True`).
+   - `QTO_TongBT` (`Number`, `0.001`): công thức sống **`QTO_BT_1CK * QTO_SoLuongCK`**.
+   - `QTO_TongVK` (`Number`, `0.01`): công thức sống **`QTO_VK_1CK * QTO_SoLuongCK`**.
+2. **Tạo bảng thường `ViewSchedule.CreateSchedule(doc, OST_GenericModel)` (`IsKeySchedule = False`):**
+   - Đặt tên `<Prefix> - 03. BẢNG KHỐI LƯỢNG BÊ TÔNG VÀ VÁN KHUÔN`, lọc `QTO_PhanNhom HasValue`, sort theo `QTO_PhanNhom`, bật `Totals` trên `QTO_TongBT` và `QTO_TongVK`, bật `GrandTotalTitle = "TỔNG CỘNG:"`.
+   - Kiểm chứng sống trước khi bàn giao bằng giao dịch rollback thử đổi `QTO_SoLuongCK = 1 → 10` xác nhận cả `QTO_TongBT` và `QTO_TongVK` nhảy đúng `×10` với sai số `0.000`.
